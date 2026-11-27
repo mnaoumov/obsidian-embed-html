@@ -1,0 +1,194 @@
+import type {
+  App,
+  EventRef,
+  TFile
+} from 'obsidian';
+
+import { castTo } from '@mnaoumov/typescript-lib/object-utils';
+import { strictProxy } from '@mnaoumov/typescript-test-toolkit/strict-proxy';
+import {
+  afterEach,
+  describe,
+  expect,
+  it,
+  vi
+} from 'vitest';
+
+import type { PluginSettingsComponent } from '../settings/plugin-settings-component.ts';
+
+import { PluginSettings } from '../settings/plugin-settings.ts';
+import { HtmlEmbedComponent } from './html-embed-component.ts';
+import {
+  CONFIG_MESSAGE_CHANNEL,
+  SIZE_MESSAGE_CHANNEL
+} from './isolated-frame.ts';
+
+interface Harness {
+  readonly component: HtmlEmbedComponent;
+  readonly containerEl: HTMLElement;
+  readonly iframeEl: HTMLIFrameElement;
+  readonly parsed: Document;
+}
+
+interface HarnessParams {
+  readonly alt?: string;
+  readonly html?: string;
+  readonly isIsolated?: boolean;
+  readonly subpath?: string;
+}
+
+interface WindowWithApp {
+  // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- Tests reassign this member to configure the fixture.
+  app: App;
+}
+
+const DEFAULT_HTML = '<html><head></head><body><div id="keep">Keep</div><p id="drop">Drop</p></body></html>';
+
+async function createHarness(params: HarnessParams = {}): Promise<Harness> {
+  const app = strictProxy<App>({
+    isDarkMode: vi.fn().mockReturnValue(false),
+    vault: strictProxy<App['vault']>({
+      adapter: strictProxy<App['vault']['adapter']>({}),
+      getResourcePath: vi.fn().mockReturnValue('app://vault/file.html'),
+      readBinary: vi.fn().mockResolvedValue(new TextEncoder().encode(params.html ?? DEFAULT_HTML).buffer)
+    }),
+    workspace: strictProxy<App['workspace']>({
+      on: vi.fn().mockReturnValue(castTo<EventRef>({}))
+    })
+  });
+  castTo<WindowWithApp>(window).app = app;
+
+  const settings = new PluginSettings();
+  settings.shouldShowOpenInExternalBrowserButton = false;
+  settings.shouldIsolateHtmlFiles = params.isIsolated ?? true;
+
+  const containerEl = document.body.createDiv();
+  if (params.alt !== undefined) {
+    containerEl.setAttr('alt', params.alt);
+  }
+
+  const component = new HtmlEmbedComponent({
+    app,
+    containerEl,
+    file: strictProxy<TFile>({ basename: 'file', name: 'file.html', path: 'file.html' }),
+    pluginSettingsComponent: strictProxy<PluginSettingsComponent>({ settings }),
+    subpath: params.subpath ?? ''
+  });
+  component.load();
+  await component.loadFileAsync();
+
+  const iframeEl = containerEl.querySelector('iframe');
+  if (!iframeEl) {
+    throw new Error('No iframe rendered');
+  }
+  const parsed = new DOMParser().parseFromString(iframeEl.srcdoc, 'text/html');
+  return { component, containerEl, iframeEl, parsed };
+}
+
+function postFromFrame(iframeEl: HTMLIFrameElement, data: unknown, source: null | Window = iframeEl.contentWindow): void {
+  window.dispatchEvent(new MessageEvent('message', { data, source }));
+}
+
+afterEach(() => {
+  document.body.empty();
+  vi.restoreAllMocks();
+});
+
+describe('HtmlEmbedComponent isolated mode', () => {
+  it('should sandbox the frame without allow-same-origin and inject the frame script', async () => {
+    const { component, iframeEl, parsed } = await createHarness();
+
+    const sandbox = iframeEl.getAttribute('sandbox') ?? '';
+    expect(sandbox).toContain('allow-scripts');
+    expect(sandbox).not.toContain('allow-same-origin');
+    const scripts = [...parsed.querySelectorAll('script:not([src])')].map((el) => el.textContent);
+    expect(scripts.some((text) => text.includes(SIZE_MESSAGE_CHANNEL))).toBe(true);
+
+    component.unload();
+  });
+
+  it('should not sandbox the frame when the setting is off', async () => {
+    const { component, iframeEl, parsed } = await createHarness({ isIsolated: false });
+
+    expect(iframeEl.hasAttribute('sandbox')).toBe(false);
+    expect(parsed.querySelectorAll('script:not([src])')).toHaveLength(0);
+
+    component.unload();
+  });
+
+  it('should apply mode=extract to the parsed document before framing it', async () => {
+    const { component, parsed } = await createHarness({ subpath: '#keep&mode=extract' });
+
+    expect(parsed.querySelector(':scope #keep')?.className).toMatch(/^extracted-/);
+    expect([...parsed.querySelectorAll('style')].some((el) => el.textContent.includes('display:none'))).toBe(true);
+
+    component.unload();
+  });
+
+  it('should leave the document alone for an extract id it does not hold, and pass a scroll id to the frame', async () => {
+    const missing = await createHarness({ subpath: '#missing&mode=extract' });
+    expect(missing.parsed.querySelector('[class^="extracted-"]')).toBeNull();
+    missing.component.unload();
+
+    const scroll = await createHarness({ subpath: '#keep' });
+    const scripts = [...scroll.parsed.querySelectorAll('script:not([src])')].map((el) => el.textContent);
+    expect(scripts.some((text) => text.includes('"scrollTargetId":"keep"'))).toBe(true);
+    scroll.component.unload();
+  });
+
+  it('should size content-keyword axes from the frame\'s reports, and only from its own frame', async () => {
+    const { component, containerEl, iframeEl } = await createHarness({ alt: 'width: max-content; height: fit-content' });
+    const setCssProps = vi.spyOn(containerEl, 'setCssProps');
+
+    postFromFrame(iframeEl, { channel: SIZE_MESSAGE_CHANNEL, height: 321, width: 456 });
+    expect(setCssProps).toHaveBeenLastCalledWith({ height: '321px', width: '456px' });
+
+    setCssProps.mockClear();
+    postFromFrame(iframeEl, { channel: SIZE_MESSAGE_CHANNEL, height: 321, width: 456 });
+    postFromFrame(iframeEl, { channel: SIZE_MESSAGE_CHANNEL, height: 999, width: 999 }, window);
+    postFromFrame(iframeEl, { channel: 'other', height: 1, width: 1 });
+    expect(setCssProps).not.toHaveBeenCalled();
+
+    component.unload();
+  });
+
+  it('should ignore size reports for fixed axes', async () => {
+    const { component, containerEl, iframeEl } = await createHarness({ alt: '300x200' });
+    const setCssProps = vi.spyOn(containerEl, 'setCssProps');
+
+    postFromFrame(iframeEl, { channel: SIZE_MESSAGE_CHANNEL, height: 10, width: 10 });
+    expect(setCssProps).not.toHaveBeenCalled();
+
+    component.unload();
+  });
+
+  it('should send the content-width keyword to the frame on load and when the size spec changes', async () => {
+    const { component, containerEl, iframeEl } = await createHarness({ alt: 'width: max-content' });
+    const contentWindow = iframeEl.contentWindow;
+    if (!contentWindow) {
+      throw new Error('No content window');
+    }
+    const postMessage = vi.spyOn(contentWindow, 'postMessage').mockImplementation(vi.fn());
+
+    iframeEl.dispatchEvent(new Event('load'));
+    expect(postMessage).toHaveBeenLastCalledWith({ channel: CONFIG_MESSAGE_CHANNEL, widthContentKeyword: 'max-content' }, '*');
+
+    containerEl.setAttr('alt', '300');
+    await vi.waitFor(() => {
+      expect(postMessage).toHaveBeenLastCalledWith({ channel: CONFIG_MESSAGE_CHANNEL, widthContentKeyword: null }, '*');
+    });
+
+    component.unload();
+  });
+
+  it('should register the message listener once across reloads', async () => {
+    const { component } = await createHarness();
+    const addEventListener = vi.spyOn(window, 'addEventListener');
+
+    await component.loadFileAsync();
+
+    expect(addEventListener.mock.calls.filter(([type]) => type === 'message')).toHaveLength(0);
+
+    component.unload();
+  });
+});

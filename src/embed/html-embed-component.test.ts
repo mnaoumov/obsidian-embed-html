@@ -214,6 +214,7 @@ function createMockPluginSettingsComponent(): PluginSettingsComponent {
       defaultMinHeight: '',
       defaultMinWidth: '',
       defaultWidth: '100%',
+      shouldIsolateHtmlFiles: false,
       shouldShowOpenInExternalBrowserButton: false
     }
   });

@@ -125,6 +125,15 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
                 this.bind({ propertyName: 'shouldShowOpenInExternalBrowserButton', valueComponent: toggle });
               });
             }
+          }),
+          this.settingEx({
+            desc: createFragment(appendIsolateDesc),
+            name: 'Isolate HTML files',
+            render: (setting) => {
+              setting.addToggle((toggle) => {
+                this.bind({ propertyName: 'shouldIsolateHtmlFiles', valueComponent: toggle });
+              });
+            }
           })
         ]
       })
@@ -185,4 +194,12 @@ function appendDefaultDesc(f: DocumentFragment, axis: 'height' | 'width'): void 
   f.appendText(', ');
   appendCodeBlock(f, 'fit-content');
   f.appendText(') to fit the embed to its content.');
+}
+
+function appendIsolateDesc(f: DocumentFragment): void {
+  f.appendText('When enabled, vault HTML files run in a sandboxed frame that cannot reach Obsidian, your vault or, on desktop, your computer. ');
+  f.appendText('Use it for HTML files you do not fully trust. Inline scripts still run and linked stylesheets still apply, ');
+  f.appendText('but images and scripts the file links from the vault do not load, stylesheets a script adds after the page has loaded are not applied, and ');
+  appendCodeBlock(f, 'mode=extract');
+  f.appendText(' only finds elements present in the file itself. Changes apply to embeds rendered after the switch.');
 }

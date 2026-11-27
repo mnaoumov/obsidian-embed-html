@@ -49,6 +49,7 @@ A copy of the vault ships with every release. You can access it via any of the f
 - **Show only part of a page** — scroll to an element by id, or extract just that element. [03 Scroll to Element](<./demo-vault/03 Scroll to Element.md>) · [04 Extract Element](<./demo-vault/04 Extract Element.md>)
 - **It stays a real page** — its JavaScript runs, its links work, and its stylesheets, scripts, images and fonts load. [05 JavaScript](<./demo-vault/05 JavaScript.md>) · [06 Links](<./demo-vault/06 Links.md>) · [13 External Stylesheets and Assets](<./demo-vault/13 External Stylesheets and Assets.md>)
 - **It fits your vault** — follows your theme's color scheme, takes a border and background, and can open in its own tab or in your external browser. [09 Appearance](<./demo-vault/09 Appearance.md>) · [08 Direct View](<./demo-vault/08 Direct View.md>) · [11 Open in External Browser](<./demo-vault/11 Open in External Browser.md>)
+- **Isolate files you do not trust** — an opt-in setting runs vault HTML in a sandboxed frame that cannot reach Obsidian, your vault or your computer. Inline scripts still run and linked stylesheets still apply, but images and scripts the file links from the vault do not load in this mode.
 - **Paths work how you expect** — relative to the note or from the vault root. [10 Relative and Full Path](<./demo-vault/10 Relative and Full Path.md>)
 - **Table headers stay put** while you scroll a long table. [12 Sticky Table Headers](<./demo-vault/12 Sticky Table Headers.md>)
 
