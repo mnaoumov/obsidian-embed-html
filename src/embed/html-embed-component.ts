@@ -5,7 +5,9 @@ import { invokeAsyncSafely } from '@mnaoumov/typescript-lib/async';
 import { trimStart } from '@mnaoumov/typescript-lib/string';
 import {
   App,
+  debounce,
   FileSystemAdapter,
+  TAbstractFile,
   TFile
 } from 'obsidian';
 
@@ -45,6 +47,8 @@ const HREF_ATTRIBUTE = 'href';
 const REL_ATTRIBUTE = 'rel';
 const LINK_NODE_NAME = 'LINK';
 
+const RELOAD_AFTER_CHANGE_DEBOUNCE_IN_MILLISECONDS = 300;
+
 interface HtmlEmbedComponentConstructorParams {
   readonly app: App;
   readonly containerEl: HTMLElement;
@@ -60,6 +64,11 @@ interface Options {
   readonly mode: Mode;
 }
 
+interface ScrollPosition {
+  readonly left: number;
+  readonly top: number;
+}
+
 export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
   private readonly app: App;
   private readonly containerEl: HTMLElement;
@@ -72,8 +81,21 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
   private lastAppliedHeight: null | string = null;
   private lastAppliedWidth: null | string = null;
   private readonly pluginSettingsComponent: PluginSettingsComponent;
+  // Several `modify` events arrive for one save (a tool writing in chunks, an editor saving twice), and each
+  // re-render reads and re-parses the whole file; only the last one of a burst is worth rendering.
+  private readonly reloadAfterChangeDebounced = debounce(
+    () => {
+      this.reloadAfterChange();
+    },
+    RELOAD_AFTER_CHANGE_DEBOUNCE_IN_MILLISECONDS,
+    true
+  );
+
+  private renderGeneration = 0;
   private resizeObserver: null | ResizeObserver = null;
+  private scrollPositionToRestore: null | ScrollPosition = null;
   private stylesheetObserver: MutationObserver | null = null;
+  private stylesheetUrls = new Set<string>();
   private subpath: string;
   private widthContentKeyword: ContentKeyword | null = null;
 
@@ -106,6 +128,48 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
   }
 
   public async loadFileAsync(): Promise<void> {
+    // A newer render (a file change, a subpath switch) may start while this one still awaits the file.
+    // Only the newest may touch the container, so a slow older read never replaces fresher content.
+    this.renderGeneration++;
+    const renderGeneration = this.renderGeneration;
+
+    // Bytes, not `vault.read`: that always decodes as UTF-8, so a page saved in a legacy encoding (a
+    // Windows-1251 `<meta charset>`) lost every non-ASCII letter to U+FFFD before it reached `srcdoc`.
+    const html = decodeHtmlBytes(await this.app.vault.readBinary(this.file));
+    const parsedDoc = new DOMParser().parseFromString(html, 'text/html');
+    // The injected `<base>` must be the FIRST thing in `<head>`: a `<base>` only governs the elements
+    // that follow it, so appending it left every preceding relative `<link rel="stylesheet">` / `<img>` /
+    // `<script>` to resolve against the srcdoc's inherited base (`app://obsidian.md/`) and 404.
+    const base = parsedDoc.querySelector('base') ?? parsedDoc.head.createEl('base', { prepend: true });
+    const resourceUrl = this.app.vault.getResourcePath(this.file);
+    base.href = resourceUrl;
+    parsedDoc.head.createEl('script', {
+      attr: {
+        src: `${location.origin}/enhance.js`
+      }
+    });
+
+    // Stylesheets cannot stay external — Obsidian's CSP follows the embed into the iframe and blocks them.
+    // The URLs read are recorded so a change to one of those files re-renders the embed too.
+    const stylesheetUrls = new Set<string>();
+    await this.inlineStylesheetsAsync(parsedDoc, resourceUrl, stylesheetUrls);
+
+    if (renderGeneration !== this.renderGeneration) {
+      return;
+    }
+    this.stylesheetUrls = stylesheetUrls;
+
+    // Read once per render, so a settings switch reaches the embeds rendered after it and never turns a
+    // live frame half-isolated.
+    this.isIsolated = this.pluginSettingsComponent.settings.shouldIsolateHtmlFiles;
+    if (this.isIsolated) {
+      this.prepareIsolatedDocument(parsedDoc);
+    }
+
+    const iframeHtml = parsedDoc.documentElement.outerHTML;
+
+    // The old frame is only replaced once the new markup is ready, so a re-render after a file change does
+    // not leave the container blank, or collapsed to no height, while the file is read.
     this.disconnectResizeObserver();
     this.disconnectStylesheetObserver();
     this.iframeEl = null;
@@ -131,33 +195,6 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
 
     this.applySize();
 
-    // Bytes, not `vault.read`: that always decodes as UTF-8, so a page saved in a legacy encoding (a`n    // Windows-1251 `<meta charset>`) lost every non-ASCII letter to U+FFFD before it reached `srcdoc`.
-    const html = decodeHtmlBytes(await this.app.vault.readBinary(this.file));
-    const parsedDoc = new DOMParser().parseFromString(html, 'text/html');
-    // The injected `<base>` must be the FIRST thing in `<head>`: a `<base>` only governs the elements
-    // that follow it, so appending it left every preceding relative `<link rel="stylesheet">` / `<img>` /
-    // `<script>` to resolve against the srcdoc's inherited base (`app://obsidian.md/`) and 404.
-    const base = parsedDoc.querySelector('base') ?? parsedDoc.head.createEl('base', { prepend: true });
-    const resourceUrl = this.app.vault.getResourcePath(this.file);
-    base.href = resourceUrl;
-    parsedDoc.head.createEl('script', {
-      attr: {
-        src: `${location.origin}/enhance.js`
-      }
-    });
-
-    // Stylesheets cannot stay external — Obsidian's CSP follows the embed into the iframe and blocks them.
-    await this.inlineStylesheetsAsync(parsedDoc, resourceUrl);
-
-    // Read once per render, so a settings switch reaches the embeds rendered after it and never turns a
-    // live frame half-isolated.
-    this.isIsolated = this.pluginSettingsComponent.settings.shouldIsolateHtmlFiles;
-    if (this.isIsolated) {
-      this.prepareIsolatedDocument(parsedDoc);
-    }
-
-    const iframeHtml = parsedDoc.documentElement.outerHTML;
-
     const iframeEl = this.containerEl.createEl('iframe', {
       attr: {
         height: '100%',
@@ -180,6 +217,7 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
       }
       this.initIframe(iframeEl.contentDocument);
       this.applySize();
+      this.restoreScrollPosition(iframeEl.contentDocument);
     });
 
     // Embed the document via `srcdoc` rather than an object-URL `src`.
@@ -197,10 +235,21 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
     this.registerEvent(this.app.workspace.on('css-change', () => {
       this.applyColorScheme();
     }));
+
+    // The file behind the embed is often regenerated by a script or a tool while the note is open, and
+    // Obsidian re-renders neither an embed of a non-markdown file nor a file view when it changes.
+    this.registerEvent(this.app.vault.on('modify', (file) => {
+      this.handleFileModified(file);
+    }));
+    this.register(() => {
+      this.reloadAfterChangeDebounced.cancel();
+    });
   }
 
   public setSubpath(subpath: string): void {
     this.subpath = subpath;
+    // A new subpath scrolls to its own target, so the scroll position of a pending change reload is dropped.
+    this.scrollPositionToRestore = null;
     this.loadFile();
   }
 
@@ -323,6 +372,12 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
     return [this.file.basename, this.file.name, this.file.path].includes(altValue) ? '' : altValue;
   }
 
+  private handleFileModified(file: TAbstractFile): void {
+    if (file.path === this.file.path || (file instanceof TFile && this.stylesheetUrls.has(normalizeResourceUrl(this.app.vault.getResourcePath(file))))) {
+      this.reloadAfterChangeDebounced();
+    }
+  }
+
   private initIframe(iframeDoc: HTMLDocument): void {
     this.registerDomEvent(iframeDoc, 'click', ($event) => {
       const iframeWin = iframeDoc.defaultView;
@@ -414,11 +469,15 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
    * Failures are absorbed by the reader ({@link readStylesheetTextAsync}) — an unreachable stylesheet leaves
    * the document as it was rather than failing the whole render.
    */
-  private async inlineStylesheetsAsync(doc: Document, baseUrl: string): Promise<void> {
+  private async inlineStylesheetsAsync(doc: Document, baseUrl: string, stylesheetUrls: Set<string> = this.stylesheetUrls): Promise<void> {
     await inlineDocumentStylesheetsAsync({
       baseUrl,
       doc,
-      readTextAsync: readStylesheetTextAsync
+      readTextAsync: async (url) => {
+        // Every stylesheet read, `@import`s included, is one whose change should re-render the embed.
+        stylesheetUrls.add(normalizeResourceUrl(url));
+        return readStylesheetTextAsync(url);
+      }
     });
   }
 
@@ -551,6 +610,42 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
       })
     });
   }
+
+  private readScrollPosition(): null | ScrollPosition {
+    // An isolated frame's document is out of reach, so its scroll position cannot be read.
+    if (this.isIsolated) {
+      return null;
+    }
+    const iframeDoc = this.iframeEl?.contentDocument;
+    if (!iframeDoc) {
+      return null;
+    }
+    const scrollingEl = iframeDoc.scrollingElement ?? iframeDoc.documentElement;
+    return {
+      left: scrollingEl.scrollLeft,
+      top: scrollingEl.scrollTop
+    };
+  }
+
+  private reloadAfterChange(): void {
+    // A pending position from an earlier change whose render has not loaded yet is still the one to keep.
+    this.scrollPositionToRestore = this.readScrollPosition() ?? this.scrollPositionToRestore;
+    this.loadFile();
+  }
+
+  private restoreScrollPosition(iframeDoc: HTMLDocument): void {
+    const scrollPosition = this.scrollPositionToRestore;
+    this.scrollPositionToRestore = null;
+    if (!scrollPosition) {
+      return;
+    }
+    const scrollingEl = iframeDoc.scrollingElement ?? iframeDoc.documentElement;
+    scrollingEl.scrollTo({
+      behavior: 'instant',
+      left: scrollPosition.left,
+      top: scrollPosition.top
+    });
+  }
 }
 
 /**
@@ -597,4 +692,22 @@ function extractElement(doc: Document, el: Element): void {
   doc.head.createEl(STYLE_TAG_NAME, {
     text: css
   });
+}
+
+/**
+ * Normalizes a resource URL for comparison: Obsidian's resource path carries a `?<mtime>` cache buster that
+ * a stylesheet URL resolved from the document does not, and the two may escape characters differently.
+ *
+ * @param url - The URL.
+ * @returns The URL without its query and fragment, or the URL itself when it does not parse.
+ */
+function normalizeResourceUrl(url: string): string {
+  try {
+    const parsedUrl = new URL(url);
+    parsedUrl.search = '';
+    parsedUrl.hash = '';
+    return parsedUrl.href;
+  } catch {
+    return url;
+  }
 }

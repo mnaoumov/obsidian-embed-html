@@ -166,6 +166,8 @@ function createMockApp(): App {
     vault: strictProxy<App['vault']>({
       adapter: strictProxy<App['vault']['adapter']>({}),
       getResourcePath: vi.fn().mockReturnValue('app://vault/file.html'),
+      // A plain EventRef so the real Component.unload cleanup can call `ref.e?.offref(ref)`.
+      on: vi.fn().mockReturnValue(castTo<EventRef>({})),
       readBinary: vi.fn().mockResolvedValue(new TextEncoder().encode('<html><head></head><body>Hello</body></html>').buffer)
     }),
     workspace: strictProxy<App['workspace']>({
