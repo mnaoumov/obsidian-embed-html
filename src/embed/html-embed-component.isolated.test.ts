@@ -50,6 +50,8 @@ async function createHarness(params: HarnessParams = {}): Promise<Harness> {
     vault: strictProxy<App['vault']>({
       adapter: strictProxy<App['vault']['adapter']>({}),
       getResourcePath: vi.fn().mockReturnValue('app://vault/file.html'),
+      // A plain EventRef so the real Component.unload cleanup can call `ref.e?.offref(ref)`.
+      on: vi.fn().mockReturnValue(castTo<EventRef>({})),
       readBinary: vi.fn().mockResolvedValue(new TextEncoder().encode(params.html ?? DEFAULT_HTML).buffer)
     }),
     workspace: strictProxy<App['workspace']>({
