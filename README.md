@@ -58,7 +58,9 @@ A copy of the vault ships with every release. You can access it via any of the f
 
 | Plugin | Features | How `Embed HTML` differs |
 | --- | --- | --- |
+| [`Any Viewer`](https://community.obsidian.md/plugins/any-viewer) | Office, CSV and HTML file embeds; file cards; source mode; in-tab search | Overlaps on HTML-file embeds; also web pages; per-embed CSS sizing |
 | [`Artifact Embed`](https://community.obsidian.md/plugins/artifact-embed) | File, URL or inline HTML cards; reload/copy; theme styling; height only | Overlaps on file/URL content; native embed syntax; width and height |
+| [`BetterHTMLReader`](https://community.obsidian.md/plugins/better-html-reader) | HTML tabs with live refresh; inline HTML code blocks; isolated sandbox | Different placement: embeds HTML files and web pages, not inline markup |
 | [`Custom Frames`](https://community.obsidian.md/plugins/obsidian-custom-frames) | Web-app panes; presets and custom styling; configured-frame blocks | Overlaps on web content; also embeds vault HTML files |
 | [`HTML Embed`](https://github.com/the-pieza/obsidian-html-embed) | Unlisted; vault HTML with scripts; sized `html-embed` blocks | Overlaps on file embeds; native syntax and web pages too |
 | [`HTML Embed Anywhere`](https://github.com/k-u-knt/obsidian-html-embed-anywhere) | Unlisted; file/URL `html-embed` blocks; canvas cards; Plotly fitting | Overlaps on file/URL content; native embed syntax |
@@ -67,12 +69,13 @@ A copy of the vault ships with every release. You can access it via any of the f
 | [`HTML Reader`](https://community.obsidian.md/plugins/obsidian-html-plugin) | HTML/MHTML tabs; five trust modes; search and zoom; no note embeds | Different placement: embeds content inside notes |
 | [`HTML V Editor`](https://community.obsidian.md/plugins/html-v-editor) | HTML-file embeds and inline blocks; visual HTML editing; desktop-only | Overlaps on embeds; mobile support; never writes the HTML file |
 | [`HTML Viewer Plus`](https://community.obsidian.md/plugins/html-viewer-plus) | Sized HTML-file embeds; element selection; zoom/search; MHTML viewer | Overlaps on file embeds; also embeds web pages |
+| [`HTML Widget Embed`](https://community.obsidian.md/plugins/html-widget-embed) | `![[file.html]]` and `html-embed` blocks; auto height; isolated sandbox; desktop-only | Overlaps on file embeds; Live Preview, web pages, mobile support |
 | [`Local HTML Embed`](https://community.obsidian.md/plugins/local-html-embed) | `html-embed` blocks; vault files or note-matched files; desktop-only | Alternative syntax: native embeds; mobile support |
 | [`Local Web Page Viewer`](https://community.obsidian.md/plugins/local-web-page-viewer) | HTML tabs; inlined stylesheets; zoom, bookmarks, scroll memory; desktop/mobile | Different placement: embeds content inside notes |
 | [`Style HTML Viewer`](https://community.obsidian.md/plugins/style-html-viewer) | HTML tabs and resizable `html-viewer` blocks; per-file script consent; diagnostics | Alternative syntax: native embeds; explicit per-embed dimensions |
 | [`ZJ HTML Studio`](https://community.obsidian.md/plugins/zj-html-studio) | Sized HTML-file embeds; local server; trust modes; live reload; desktop-only | Overlaps on file embeds; also web pages; mobile support |
 
-Last searched for similar plugins on 2026-10-26.
+Last searched for similar plugins on 2026-11-27.
 
 ## Installation
 
