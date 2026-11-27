@@ -21,6 +21,12 @@ import { inlineDocumentStylesheetsAsync } from '../stylesheets/document-styleshe
 import { readStylesheetTextAsync } from '../stylesheets/stylesheet-reader.ts';
 import { buildFileUrl } from './file-url.ts';
 import { decodeHtmlBytes } from './html-decoding.ts';
+import {
+  buildConfigMessage,
+  buildIsolatedFrameScript,
+  ISOLATED_SANDBOX_TOKENS,
+  parseSizeMessage
+} from './isolated-frame.ts';
 import { addOpenInExternalBrowserButton } from './open-in-external-browser-button.ts';
 import { measureStickyOverlap } from './sticky-overlap.ts';
 
@@ -61,6 +67,8 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
   private readonly file: TFile;
   private heightContentKeyword: ContentKeyword | null = null;
   private iframeEl: HTMLIFrameElement | null = null;
+  private isIsolated = false;
+  private isListeningForSizeMessages = false;
   private lastAppliedHeight: null | string = null;
   private lastAppliedWidth: null | string = null;
   private readonly pluginSettingsComponent: PluginSettingsComponent;
@@ -141,18 +149,32 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
     // Stylesheets cannot stay external — Obsidian's CSP follows the embed into the iframe and blocks them.
     await this.inlineStylesheetsAsync(parsedDoc, resourceUrl);
 
+    // Read once per render, so a settings switch reaches the embeds rendered after it and never turns a
+    // live frame half-isolated.
+    this.isIsolated = this.pluginSettingsComponent.settings.shouldIsolateHtmlFiles;
+    if (this.isIsolated) {
+      this.prepareIsolatedDocument(parsedDoc);
+    }
+
     const iframeHtml = parsedDoc.documentElement.outerHTML;
 
     const iframeEl = this.containerEl.createEl('iframe', {
       attr: {
         height: '100%',
-        width: '100%'
+        width: '100%',
+        ...(this.isIsolated && { sandbox: ISOLATED_SANDBOX_TOKENS.join(' ') })
       }
     });
     this.iframeEl = iframeEl;
     this.applyColorScheme();
 
     iframeEl.addEventListener('load', () => {
+      if (this.isIsolated) {
+        // The frame script configured itself from its embedded copy; this re-sends the current spec in
+        // case it changed between parsing and loading.
+        this.postConfigToFrame();
+        return;
+      }
       if (!iframeEl.contentDocument) {
         return;
       }
@@ -188,6 +210,33 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
     this.iframeEl?.setCssStyles({
       colorScheme: this.app.isDarkMode() ? 'dark' : 'light'
     });
+  }
+
+  private applyReportedSize($event: MessageEvent): void {
+    // Only the embed's own frame may size it: every frame on the page posts to the same window. A frame
+    // that is gone has no `contentWindow`, and no posted message carries `undefined` as its source.
+    if (!this.isIsolated || $event.source !== this.iframeEl?.contentWindow) {
+      return;
+    }
+    const size = parseSizeMessage($event.data);
+    if (!size) {
+      return;
+    }
+
+    const props: Record<string, string> = {};
+    const height = `${String(size.height)}px`;
+    if (this.heightContentKeyword && height !== this.lastAppliedHeight) {
+      this.lastAppliedHeight = height;
+      props[HEIGHT_ATTRIBUTE] = height;
+    }
+    const width = `${String(size.width)}px`;
+    if (this.widthContentKeyword && width !== this.lastAppliedWidth) {
+      this.lastAppliedWidth = width;
+      props[WIDTH_ATTRIBUTE] = width;
+    }
+    if (Object.keys(props).length > 0) {
+      this.containerEl.setCssProps(props);
+    }
   }
 
   private applySize(): void {
@@ -227,6 +276,11 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
     this.disconnectResizeObserver();
     this.lastAppliedWidth = null;
     this.lastAppliedHeight = null;
+
+    if (this.isIsolated) {
+      this.postConfigToFrame();
+      return;
+    }
 
     const iframeDoc = this.iframeEl?.contentDocument;
     if (!iframeDoc) {
@@ -303,28 +357,7 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
 
     switch (options.mode) {
       case 'extract': {
-        const random = String(Date.now());
-        const extractedClassName = `extracted-${random}`;
-        el.addClass(extractedClassName);
-
-        const extractedParentClassName = `extracted-parent-${random}`;
-
-        let parentEl: Element | null = el.parentElement;
-
-        while (parentEl) {
-          parentEl.addClass(extractedParentClassName);
-          parentEl = parentEl.parentElement;
-        }
-
-        const css = `
-*:not(.${extractedParentClassName}):not(.${extractedClassName}):not(.${extractedClassName} *) {
-  display:none !important;
-}
-`;
-
-        iframeDoc.head.createEl(STYLE_TAG_NAME, {
-          text: css
-        });
+        extractElement(iframeDoc, el);
         break;
       }
       case 'scroll': {
@@ -386,6 +419,17 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
       baseUrl,
       doc,
       readTextAsync: readStylesheetTextAsync
+    });
+  }
+
+  private listenForSizeMessages(): void {
+    if (this.isListeningForSizeMessages) {
+      return;
+    }
+    this.isListeningForSizeMessages = true;
+    // The frame posts to its parent, which is the window the container lives in: a pop-out window has its own.
+    this.registerDomEvent(this.containerEl.win, 'message', ($event) => {
+      this.applyReportedSize($event);
     });
   }
 
@@ -467,6 +511,46 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
       mode: (searchParams.get('mode') ?? 'scroll') as Mode
     };
   }
+
+  private postConfigToFrame(): void {
+    // The frame has an opaque origin, which no target origin but `*` can name. The message carries only the
+    // content-width keyword, which is no secret.
+    this.iframeEl?.contentWindow?.postMessage(buildConfigMessage(this.widthContentKeyword), '*');
+  }
+
+  /**
+   * Prepares the parsed document for an isolated frame, whose live document the parent cannot reach.
+   *
+   * `mode=extract` is applied here, to the parsed markup, so it only finds elements present in the file
+   * itself; the frame script takes over the scroll target, sizing and link handling.
+   */
+  private prepareIsolatedDocument(parsedDoc: Document): void {
+    this.listenForSizeMessages();
+
+    const options = this.parseOptions();
+    if (options.id && options.mode === 'extract') {
+      // eslint-disable-next-line unicorn/prefer-query-selector -- The id comes from user-authored embed syntax; `querySelector` would throw on one that is not a valid CSS identifier.
+      const el = parsedDoc.getElementById(options.id);
+      if (el) {
+        extractElement(parsedDoc, el);
+      }
+    }
+
+    // Resolved here as well as in `applySize()`, because the embedded copy is what the frame starts from.
+    const spec = resolveEmbedSize({
+      altToken: this.getSizeToken(),
+      heightAttribute: this.containerEl.getAttr(HEIGHT_ATTRIBUTE),
+      settings: this.pluginSettingsComponent.settings,
+      widthAttribute: this.containerEl.getAttr(WIDTH_ATTRIBUTE)
+    });
+
+    parsedDoc.head.createEl('script', {
+      text: buildIsolatedFrameScript({
+        scrollTargetId: options.mode === 'scroll' ? options.id : '',
+        widthContentKeyword: getContentKeyword(spec.width)
+      })
+    });
+  }
 }
 
 /**
@@ -481,5 +565,36 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
 function checkHasStylesheetLinkMutation(mutations: MutationRecord[]): boolean {
   return mutations.some((mutation) => {
     return mutation.type === 'attributes' ? mutation.target.nodeName === LINK_NODE_NAME : [...mutation.addedNodes].some((node) => node.nodeName === LINK_NODE_NAME);
+  });
+}
+
+/**
+ * Hides everything in a document except one element and the ancestors that hold it.
+ *
+ * @param doc - The document.
+ * @param el - The element to keep.
+ */
+function extractElement(doc: Document, el: Element): void {
+  const random = String(Date.now());
+  const extractedClassName = `extracted-${random}`;
+  el.addClass(extractedClassName);
+
+  const extractedParentClassName = `extracted-parent-${random}`;
+
+  let parentEl: Element | null = el.parentElement;
+
+  while (parentEl) {
+    parentEl.addClass(extractedParentClassName);
+    parentEl = parentEl.parentElement;
+  }
+
+  const css = `
+*:not(.${extractedParentClassName}):not(.${extractedClassName}):not(.${extractedClassName} *) {
+  display:none !important;
+}
+`;
+
+  doc.head.createEl(STYLE_TAG_NAME, {
+    text: css
   });
 }

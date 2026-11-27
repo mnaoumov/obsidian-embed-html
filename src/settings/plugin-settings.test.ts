@@ -25,6 +25,12 @@ describe('PluginSettings', () => {
     expect(settings.shouldOpenInNewTab).toBe(false);
   });
 
+  it('should not isolate HTML files by default', () => {
+    const settings = new PluginSettings();
+
+    expect(settings.shouldIsolateHtmlFiles).toBe(false);
+  });
+
   it('should show the open-in-external-browser button by default', () => {
     const settings = new PluginSettings();
 

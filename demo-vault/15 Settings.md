@@ -37,3 +37,5 @@ Every setting here is a default: a size or style written on an individual embed 
   - when on, opening an HTML file puts it in a new tab instead of replacing the current one. Off by default. See [08 Direct View](<./08 Direct View.md>).
 - `shouldShowOpenInExternalBrowserButton`
   - when on, every embed shows a button that opens the page in your system's default browser. Desktop only. On by default. See [11 Open in External Browser](<./11 Open in External Browser.md>).
+- `shouldIsolateHtmlFiles`
+  - when on, vault HTML files run in a sandboxed frame that cannot reach Obsidian, your vault or, on desktop, your computer. Inline scripts still run and linked stylesheets still apply, but images and scripts the file links from the vault do not load, stylesheets a script adds after load are not applied, and `mode=extract` only finds elements present in the file itself. Off by default.

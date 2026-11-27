@@ -66,6 +66,7 @@ describe('PluginSettingsTab', () => {
     expect(names).toContain('Background');
     expect(names).toContain('Open in new tab');
     expect(names).toContain('Show "Open in external browser" button (Desktop only)');
+    expect(names).toContain('Isolate HTML files');
   });
 
   it('should bind every setting via its value component callback', () => {
@@ -85,6 +86,7 @@ describe('PluginSettingsTab', () => {
     expect(boundKeys).toContain('background');
     expect(boundKeys).toContain('shouldOpenInNewTab');
     expect(boundKeys).toContain('shouldShowOpenInExternalBrowserButton');
+    expect(boundKeys).toContain('shouldIsolateHtmlFiles');
   });
 });
 
@@ -150,6 +152,7 @@ function emptyStringRecord(): EmptyStringRecord {
     defaultMinHeight: '',
     defaultMinWidth: '',
     defaultWidth: '',
+    shouldIsolateHtmlFiles: '',
     shouldOpenInNewTab: '',
     shouldShowOpenInExternalBrowserButton: ''
   };

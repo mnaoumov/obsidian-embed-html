@@ -8,6 +8,7 @@ export class PluginSettings {
   public defaultMinHeight = '';
   public defaultMinWidth = '';
   public defaultWidth = '100%';
+  public shouldIsolateHtmlFiles = false;
   public shouldOpenInNewTab = false;
   public shouldShowOpenInExternalBrowserButton = true;
 }
