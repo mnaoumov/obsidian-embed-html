@@ -11,6 +11,7 @@ import { PluginViewRegistrar } from '@mnaoumov/obsidian-lib/view-registrar';
 import { castTo } from '@mnaoumov/typescript-lib/object-utils';
 
 import { HtmlEmbedRegistryComponent } from './embed/html-embed-registry-component.ts';
+import { FindInHtmlFileCommandHandler } from './file-view/find-in-html-file-command-handler.ts';
 import { HtmlFileViewComponent } from './file-view/html-file-view-component.ts';
 import { OpenInNewTabComponent } from './file-view/open-in-new-tab-component.ts';
 import { HtmlExtensions } from './html-extensions.ts';
@@ -91,6 +92,7 @@ export class Plugin extends PluginBase {
       })
     );
     await this.commandHandlerComponent.registerCommandHandlers(() => [
+      new FindInHtmlFileCommandHandler({ app: this.app }),
       new OpenBugReportCommandHandler({
         app: this.app,
         gitHubRepo: 'mnaoumov/obsidian-embed-html',

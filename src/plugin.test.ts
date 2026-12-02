@@ -108,6 +108,8 @@ import { PluginEventSourceImpl } from '@mnaoumov/obsidian-lib/plugin/plugin-even
 // eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
 import { HtmlEmbedRegistryComponent } from './embed/html-embed-registry-component.ts';
 // eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
+import { FindInHtmlFileCommandHandler } from './file-view/find-in-html-file-command-handler.ts';
+// eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
 import { HtmlFileViewComponent } from './file-view/html-file-view-component.ts';
 // eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
 import { OpenInNewTabComponent } from './file-view/open-in-new-tab-component.ts';
@@ -206,7 +208,7 @@ describe('Plugin', () => {
     expect(openInNewTabParams?.pluginSettingsComponent).toBe(settingsComponent);
   });
 
-  it('should register the report bug and open demo vault command handlers', async () => {
+  it('should register the find, report bug and open demo vault command handlers', async () => {
     const registerCommandHandlersSpy = vi.spyOn(CommandHandlerComponent.prototype, 'registerCommandHandlers');
 
     await createLoadedPlugin();
@@ -216,6 +218,7 @@ describe('Plugin', () => {
       .map(([commandHandlerFactory]) => commandHandlerFactory())
       .find((commandHandlers) => commandHandlers.some((commandHandler) => commandHandler instanceof OpenDemoVaultCommandHandler));
     expect(pluginCommandHandlers).toStrictEqual([
+      expect.any(FindInHtmlFileCommandHandler),
       expect.any(OpenBugReportCommandHandler),
       expect.any(OpenDemoVaultCommandHandler)
     ]);

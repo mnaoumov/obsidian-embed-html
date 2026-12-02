@@ -53,6 +53,11 @@ interface HtmlEmbedComponentConstructorParams {
   readonly app: App;
   readonly containerEl: HTMLElement;
   readonly file: TFile;
+  /**
+   * Called each time a new frame has loaded, after the embed has set it up. Not called for an isolated frame, whose
+   * document the parent cannot reach.
+   */
+  readonly onFrameLoad?: (doc: Document) => void;
   readonly pluginSettingsComponent: PluginSettingsComponent;
   readonly subpath: string;
 }
@@ -80,6 +85,7 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
   private isListeningForSizeMessages = false;
   private lastAppliedHeight: null | string = null;
   private lastAppliedWidth: null | string = null;
+  private readonly onFrameLoad: ((doc: Document) => void) | undefined;
   private readonly pluginSettingsComponent: PluginSettingsComponent;
   // Several `modify` events arrive for one save (a tool writing in chunks, an editor saving twice), and each
   // re-render reads and re-parses the whole file; only the last one of a burst is worth rendering.
@@ -107,6 +113,7 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
     this.file = params.file;
     this.subpath = params.subpath;
     this.pluginSettingsComponent = params.pluginSettingsComponent;
+    this.onFrameLoad = params.onFrameLoad;
 
     const mo = new MutationObserver(() => {
       this.applySize();
@@ -121,6 +128,24 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
       this.disconnectResizeObserver();
       this.disconnectStylesheetObserver();
     });
+  }
+
+  /**
+   * Returns the live document of the current frame.
+   *
+   * @returns The document, or `null` before the first frame loads and while the frame is isolated.
+   */
+  public getFrameDocument(): Document | null {
+    return this.isIsolated ? null : this.iframeEl?.contentDocument ?? null;
+  }
+
+  /**
+   * Whether the current frame is isolated, so its document is out of the parent's reach.
+   *
+   * @returns Whether the frame is isolated.
+   */
+  public isFrameIsolated(): boolean {
+    return this.isIsolated;
   }
 
   public loadFile(): void {
@@ -218,6 +243,7 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
       this.initIframe(iframeEl.contentDocument);
       this.applySize();
       this.restoreScrollPosition(iframeEl.contentDocument);
+      this.onFrameLoad?.(iframeEl.contentDocument);
     });
 
     // Embed the document via `srcdoc` rather than an object-URL `src`.

@@ -10,6 +10,18 @@ Try opening these files directly:
 - `html/javascript.html`
 - `html/sections.html`
 
+## Find in the page
+
+In an open HTML file, press `Ctrl+F` (`Cmd+F` on macOS), click the search button in the view header, or run the `Embed HTML: Find in HTML file` command. A find bar opens above the page:
+
+1. Type to highlight every match. The bar shows which match you are on and how many there are, such as `2 / 5`.
+2. Press Enter, or click the down arrow, to go to the next match. Press Shift+Enter, or click the up arrow, to go back.
+3. Press Escape, or click the close button, to close the bar and clear the highlights.
+
+Text you selected in the page becomes the query when the bar opens. Open `html/sections.html` and search for `section` to try it.
+
+While the **Isolate HTML files** setting is on, Obsidian cannot read the page, so the bar says that find is not available.
+
 ## Open in a new tab
 
 By default, opening an HTML file replaces the current tab. The **Open in new tab** setting makes it open in a new tab instead. Toggle it with the buttons below, then open an HTML file from the file explorer to see the difference.

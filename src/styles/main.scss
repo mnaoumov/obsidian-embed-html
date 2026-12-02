@@ -5,3 +5,50 @@
   align-items: flex-start;
   flex-direction: column;
 }
+
+// The find bar of the HTML file view sits between the view header and the page, like Obsidian's own editor search.
+.embed-html-find-bar {
+  align-items: center;
+  background-color: var(--background-secondary);
+  border-bottom: var(--border-width) solid var(--background-modifier-border);
+  display: flex;
+  gap: var(--size-4-1);
+  padding: var(--size-4-1) var(--size-4-2);
+
+  &.embed-html-find-bar-hidden {
+    display: none;
+  }
+}
+
+.embed-html-find-field {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  position: relative;
+}
+
+.embed-html-find-field-icon {
+  color: var(--text-faint);
+  display: flex;
+  left: var(--size-4-2);
+  pointer-events: none;
+  position: absolute;
+}
+
+.embed-html-find-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline-start: calc(var(--size-4-2) + var(--icon-s) + var(--size-4-2));
+}
+
+.embed-html-find-count {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  white-space: nowrap;
+
+  .embed-html-find-bar.is-unavailable & {
+    color: var(--text-warning);
+    white-space: normal;
+  }
+}
