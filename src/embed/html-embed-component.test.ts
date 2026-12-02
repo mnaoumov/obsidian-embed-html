@@ -40,6 +40,10 @@ interface ComponentWithIframeEl {
   // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- Tests reassign this member to configure the fixture.
   iframeEl: unknown;
 }
+interface ComponentWithIsolation {
+  // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- Tests reassign this member to configure the fixture.
+  isIsolated: boolean;
+}
 
 interface ContainsCheck {
   // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- Tests reassign this member to configure the fixture.
@@ -292,6 +296,24 @@ describe('HtmlEmbedComponent', () => {
       component.unload();
 
       expect(mockMutationObserverDisconnect).toHaveBeenCalled();
+    });
+
+    it('should not touch the container when a render finishes after unload', async () => {
+      const containerEl = createMockContainerEl();
+      const component = new HtmlEmbedComponent({
+        app: createMockApp(),
+        containerEl: asContainerEl(containerEl),
+        file: createMockFile(),
+        pluginSettingsComponent: createMockPluginSettingsComponent(),
+        subpath: ''
+      });
+      component.load();
+
+      const renderPromise = component.loadFileAsync();
+      component.unload();
+      await renderPromise;
+
+      expect(containerEl.empty).not.toHaveBeenCalled();
     });
   });
 
@@ -743,13 +765,17 @@ describe('HtmlEmbedComponent', () => {
 
       vi.stubGlobal('location', { origin: 'app://obsidian.md' });
 
+      const onFrameLoad = vi.fn();
       const component = new HtmlEmbedComponent({
         app: mockApp,
         containerEl: asContainerEl(containerEl),
         file: createMockFile(),
+        onFrameLoad,
         pluginSettingsComponent,
         subpath: ''
       });
+
+      expect(component.getFrameDocument()).toBeNull();
 
       await component.loadFileAsync();
 
@@ -758,6 +784,14 @@ describe('HtmlEmbedComponent', () => {
 
       // The real registerDomEvent calls contentDocument.addEventListener('click', handler).
       expect(findClickHandler(mockContentDocument.addEventListener)).not.toBeNull();
+      expect(onFrameLoad).toHaveBeenCalledExactlyOnceWith(mockContentDocument);
+      expect(component.getFrameDocument()).toBe(mockContentDocument);
+      expect(component.isFrameIsolated()).toBe(false);
+
+      // An isolated frame's document is out of reach, whatever the element reports.
+      castTo<ComponentWithIsolation>(component).isIsolated = true;
+      expect(component.getFrameDocument()).toBeNull();
+      expect(component.isFrameIsolated()).toBe(true);
     });
 
     it('should return early from load handler when contentDocument is null', async () => {
