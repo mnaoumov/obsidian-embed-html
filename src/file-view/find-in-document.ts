@@ -4,6 +4,8 @@
  * Finds text in a framed HTML document and paints the matches, without changing the document's DOM.
  */
 
+import { escapeRegExp } from '@mnaoumov/typescript-lib/reg-exp';
+
 /**
  * The name of the highlight that paints every match.
  */
@@ -57,32 +59,32 @@ export function clearFindMatches(doc: Document): void {
  * @returns The match ranges in document order, created in the document's own realm.
  */
 export function findTextRanges(doc: Document, query: string): Range[] {
-  const needle = query.trim().toLowerCase();
+  const needle = query.trim();
   const root = doc.body as HTMLElement | null;
   if (!needle || !root) {
     return [];
   }
 
+  // A regular expression rather than lower-cased copies: lower-casing can change a text's length (`İ` becomes two code
+  // units), so positions found in a copy would not be positions in the text node.
+  const needleRegExp = new RegExp(escapeRegExp(needle), 'giu');
+
   // `NodeFilter` is read from the document's own window, so a frame from another realm is walked by its own constants.
   const nodeFilter = doc.defaultView?.NodeFilter ?? NodeFilter;
   const walker = doc.createTreeWalker(root, nodeFilter.SHOW_TEXT, {
     acceptNode(node) {
-      // Every text node under the body has an element parent, and its value is never null.
-      const textNode = node as Text;
-      const parentEl = textNode.parentNode as Element;
-      return !parentEl.closest(SKIPPED_ANCESTORS_SELECTOR) && textNode.data.toLowerCase().includes(needle)
-        ? nodeFilter.FILTER_ACCEPT
-        : nodeFilter.FILTER_REJECT;
+      // Every text node under the body has an element parent.
+      const parentEl = node.parentNode as Element;
+      return parentEl.closest(SKIPPED_ANCESTORS_SELECTOR) ? nodeFilter.FILTER_REJECT : nodeFilter.FILTER_ACCEPT;
     }
   });
 
   const ranges: Range[] = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const value = (node as Text).data.toLowerCase();
-    for (let index = value.indexOf(needle); index >= 0; index = value.indexOf(needle, index + needle.length)) {
+    for (const match of (node as Text).data.matchAll(needleRegExp)) {
       const range = doc.createRange();
-      range.setStart(node, index);
-      range.setEnd(node, index + needle.length);
+      range.setStart(node, match.index);
+      range.setEnd(node, match.index + match[0].length);
       ranges.push(range);
     }
   }

@@ -48,6 +48,18 @@ describe('findTextRanges', () => {
     expect(findTextRanges(doc, 'aa')).toHaveLength(2);
   });
 
+  it('should place a match correctly after a character whose lower case is longer', () => {
+    const doc = createDocument('<p>İİ needle</p>');
+
+    expect(findTextRanges(doc, 'NEEDLE').map((range) => range.toString())).toEqual(['needle']);
+  });
+
+  it('should take the query literally', () => {
+    const doc = createDocument('<p>a.b axb</p>');
+
+    expect(findTextRanges(doc, 'a.b').map((range) => range.toString())).toEqual(['a.b']);
+  });
+
   it('should ignore surrounding whitespace in the query', () => {
     const doc = createDocument('<p>needle</p>');
 

@@ -91,6 +91,17 @@ describe('HtmlFileView', () => {
     expect(embed.loadFileAsync).toHaveBeenCalledOnce();
   });
 
+  it('should drop the embed of the previous file when another file opens in the view', async () => {
+    const view = new HtmlFileView(leaf, pluginSettingsComponent);
+    await view.onLoadFile(strictProxy<TFile>({}));
+    const firstEmbed = embedInstance();
+    const removeChildSpy = vi.spyOn(view, 'removeChild');
+
+    await view.onLoadFile(strictProxy<TFile>({}));
+
+    expect(removeChildSpy).toHaveBeenCalledExactlyOnceWith(firstEmbed);
+  });
+
   it('should delegate setEphemeralState to htmlEmbedComponent', async () => {
     const view = new HtmlFileView(leaf, pluginSettingsComponent);
     await view.onLoadFile(strictProxy<TFile>({}));

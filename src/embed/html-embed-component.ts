@@ -127,6 +127,8 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
       mo.disconnect();
       this.disconnectResizeObserver();
       this.disconnectStylesheetObserver();
+      // A render still reading its file must not reach the container, which the next file's embed may already own.
+      this.renderGeneration++;
     });
   }
 

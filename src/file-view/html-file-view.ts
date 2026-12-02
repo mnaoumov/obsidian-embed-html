@@ -66,6 +66,11 @@ export class HtmlFileView extends FileView {
 
   public override async onLoadFile(file: TFile): Promise<void> {
     await super.onLoadFile(file);
+    // The view is reused when another HTML file opens in its tab. The previous file's embed must go, or a change to
+    // that file would render it over the new page.
+    if (this.htmlEmbedComponent) {
+      this.removeChild(this.htmlEmbedComponent);
+    }
     this.htmlEmbedComponent = new HtmlEmbedComponent({
       app: this.app,
       containerEl: this.contentEl,

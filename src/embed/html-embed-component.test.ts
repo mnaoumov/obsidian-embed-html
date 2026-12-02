@@ -297,6 +297,24 @@ describe('HtmlEmbedComponent', () => {
 
       expect(mockMutationObserverDisconnect).toHaveBeenCalled();
     });
+
+    it('should not touch the container when a render finishes after unload', async () => {
+      const containerEl = createMockContainerEl();
+      const component = new HtmlEmbedComponent({
+        app: createMockApp(),
+        containerEl: asContainerEl(containerEl),
+        file: createMockFile(),
+        pluginSettingsComponent: createMockPluginSettingsComponent(),
+        subpath: ''
+      });
+      component.load();
+
+      const renderPromise = component.loadFileAsync();
+      component.unload();
+      await renderPromise;
+
+      expect(containerEl.empty).not.toHaveBeenCalled();
+    });
   });
 
   describe('updateSize via MutationObserver', () => {
