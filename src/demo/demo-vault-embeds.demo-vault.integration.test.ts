@@ -154,7 +154,7 @@ async function openAndSettle(noteName: string, expectedEmbeds: number, expectedS
         return view()?.containerEl.querySelector<HTMLElement>(':scope .markdown-preview-view') ?? null;
       }
       function unresolved(): HTMLElement[] {
-        return [...view()?.containerEl.querySelectorAll<HTMLElement>(':scope .internal-embed.is-unresolved, .internal-embed.mod-empty') ?? []];
+        return [...(view()?.containerEl.querySelectorAll<HTMLElement>(':scope .internal-embed.is-unresolved, .internal-embed.mod-empty') ?? [])];
       }
       // Records the settled computed pixel size of every mounted embed that carries a numeric
       // `width`/`height` attribute — the pure-digit tokens (`|400`, `|600x200`) that Obsidian itself
@@ -246,7 +246,7 @@ async function openAndSettle(noteName: string, expectedEmbeds: number, expectedS
         }
       }
 
-      const embeds = [...view()?.containerEl.querySelectorAll<HTMLElement>(':scope .internal-embed') ?? []];
+      const embeds = [...(view()?.containerEl.querySelectorAll<HTMLElement>(':scope .internal-embed') ?? [])];
       const scroller = previewEl();
       // A single subpixel of rounding is tolerated; anything larger means the declared size was ignored.
       const SIZE_TOLERANCE_PX = 1;

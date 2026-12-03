@@ -14,7 +14,7 @@ import { readStylesheetTextAsync } from './stylesheet-reader.ts';
 // Obsidian request API cannot run in a unit test, and the test-mocks implementation always answers with an
 // empty body, which would not distinguish "read the remote stylesheet" from "read nothing".
 vi.mock('obsidian', async (importOriginal) => ({
-  ...await importOriginal<typeof import('obsidian')>(),
+  ...(await importOriginal<typeof import('obsidian')>()),
   requestUrl: vi.fn()
 }));
 
