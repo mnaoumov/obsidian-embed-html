@@ -86,7 +86,9 @@ describe('anchor jump under a sticky table header', () => {
 
             const doc = iframe.contentDocument;
 
-            if (!doc?.body) {
+            // The plugin scrolls on the frame's `load`, which can come after the table is laid out. Both of its
+            // scroll passes run in one task, so a scrolled frame is a settled one.
+            if (!doc?.body || (doc.scrollingElement ?? doc.documentElement).scrollTop === 0) {
               continue;
             }
 

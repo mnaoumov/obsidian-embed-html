@@ -55,7 +55,7 @@ function runFrameScript(params: FrameHarnessParams): FrameHarness {
 
   const fakeWindow = {
     addEventListener: (type: string, listener: Listener): void => {
-      listeners.set(type, [...listeners.get(type) ?? [], listener]);
+      listeners.set(type, [...(listeners.get(type) ?? []), listener]);
     },
     getComputedStyle: (el: Element): CSSStyleDeclaration => window.getComputedStyle(el),
     innerWidth: 800,
