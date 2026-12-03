@@ -44,6 +44,8 @@ Scripts still run, and the images, fonts, scripts and stylesheets the file names
 
 ## What isolation costs
 
+- **Stylesheets that are not openly shared**
+  - a linked stylesheet must be a `.css` file in the vault, or come from a server that lets any site read it, as public CDNs do. So a page cannot read a note, or a server on your network, by linking it as a stylesheet.
 - **Media and large files**
   - vault video, audio and files over 10 MB (50 MB per page) do not load.
 - **Files a script asks for later**
