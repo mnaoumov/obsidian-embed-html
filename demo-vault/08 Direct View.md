@@ -20,7 +20,7 @@ In an open HTML file, press `Ctrl+F` (`Cmd+F` on macOS), click the search button
 
 Text you selected in the page becomes the query when the bar opens. Open `html/sections.html` and search for `section` to try it.
 
-While the **Isolate HTML files** setting is on, Obsidian cannot read the page, so the bar says that find is not available.
+While the **Isolate HTML files** setting is on, Obsidian cannot read the page, so the bar says that find is not available. It says the same while source is shown, as described below.
 
 ## Open in a new tab
 
@@ -42,4 +42,20 @@ caption: Open HTML files in the current tab
 await require('/demoSetup.ts').editSettings(app, (settings) => {
   settings.shouldOpenInNewTab = false;
 });
+```
+
+## View the source
+
+An open HTML file can show its source instead of the rendered page: click the code button in the tab's header, or run the `Embed HTML: Toggle source view` command. The source is syntax-highlighted in your theme's code colors and can be selected and copied. Click the button again, now a book, to go back to the page. The file is only read, never changed.
+
+```code-button
+---
+caption: Open basic.html as source
+---
+const file = app.vault.getFileByPath('html/basic.html');
+if (!file) {
+  throw new Error('html/basic.html is missing');
+}
+const leaf = app.workspace.getLeaf('tab');
+await leaf.openFile(file, { state: { isSourceMode: true } });
 ```

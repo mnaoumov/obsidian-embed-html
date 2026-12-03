@@ -4,8 +4,12 @@ import type {
   TFile,
   WorkspaceLeaf
 } from 'obsidian';
+import type { MockInstance } from 'vitest';
 
-import { noopAsync } from '@mnaoumov/typescript-lib/function';
+import {
+  noop,
+  noopAsync
+} from '@mnaoumov/typescript-lib/function';
 import { castTo } from '@mnaoumov/typescript-lib/object-utils';
 import { strictProxy } from '@mnaoumov/typescript-test-toolkit/strict-proxy';
 import {
@@ -56,7 +60,12 @@ vi.mock('../embed/html-embed-component.ts', () => ({
 // eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
 import { HtmlEmbedComponent } from '../embed/html-embed-component.ts';
 // eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
-import { HtmlFileView } from './html-file-view.ts';
+import {
+  HtmlFileView,
+  SOURCE_MODE_CLASS
+} from './html-file-view.ts';
+// eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
+import { HTML_SOURCE_CLASS } from './html-source-renderer.ts';
 
 let pluginSettingsComponent: PluginSettingsComponent;
 let leaf: WorkspaceLeaf;
@@ -122,6 +131,177 @@ describe('HtmlFileView', () => {
     expect(embed.setSubpath).toHaveBeenCalledExactlyOnceWith('');
   });
 
+  it('should show the decoded source and drop the embed when toggled to source mode', async () => {
+    const view = new HtmlFileView(leaf, pluginSettingsComponent);
+    const file = strictProxy<TFile>({ path: 'page.html' });
+    view.file = file;
+    mockSource(view, '<p class="x">Привіт</p>');
+    view.contentEl.setCssProps({ height: '300px' });
+    await view.onLoadFile(file);
+    const embed = embedInstance();
+    const removeChildSpy = vi.spyOn(view, 'removeChild');
+
+    await view.toggleSourceModeAsync();
+
+    expect(view.isSourceMode).toBe(true);
+    expect(removeChildSpy).toHaveBeenCalledExactlyOnceWith(embed);
+    expect(view.contentEl.hasClass(SOURCE_MODE_CLASS)).toBe(true);
+    expect(view.contentEl.style.height).toBe('');
+    expect(view.contentEl.querySelector(`.${HTML_SOURCE_CLASS} pre`)?.textContent).toBe('<p class="x">Привіт</p>');
+    expect(view.getState()['isSourceMode']).toBe(true);
+  });
+
+  it('should render the page again, at the last subpath, when toggled back', async () => {
+    const view = new HtmlFileView(leaf, pluginSettingsComponent);
+    const file = strictProxy<TFile>({ path: 'page.html' });
+    view.file = file;
+    mockSource(view, '<p>x</p>');
+    await view.onLoadFile(file);
+    view.setEphemeralState({ subpath: '#part' });
+
+    await view.toggleSourceModeAsync();
+    await view.toggleSourceModeAsync();
+
+    expect(view.isSourceMode).toBe(false);
+    expect(view.contentEl.hasClass(SOURCE_MODE_CLASS)).toBe(false);
+    expect(vi.mocked(HtmlEmbedComponent)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(HtmlEmbedComponent).mock.calls[1]?.[0].subpath).toBe('#part');
+    expect(view.getState()['isSourceMode']).toBe(false);
+  });
+
+  it('should toggle from the header action and swap its label', async () => {
+    const actionEl = createDiv();
+    let onActionClick: ($event: MouseEvent) => unknown = noop;
+    vi.spyOn(HtmlFileView.prototype, 'addAction').mockImplementationOnce((_icon, title, callback) => {
+      onActionClick = callback;
+      actionEl.setAttribute('aria-label', title);
+      return actionEl;
+    });
+    const view = new HtmlFileView(leaf, pluginSettingsComponent);
+    const file = strictProxy<TFile>({ path: 'page.html' });
+    view.file = file;
+    mockSource(view, '<p>x</p>');
+    await view.onLoadFile(file);
+    expect(actionEl.getAttribute('aria-label')).toBe('Show source');
+
+    onActionClick(new MouseEvent('click'));
+
+    await vi.waitFor(() => {
+      expect(view.contentEl.querySelector(`.${HTML_SOURCE_CLASS}`)).not.toBeNull();
+    });
+    expect(actionEl.getAttribute('aria-label')).toBe('Show rendered page');
+  });
+
+  it('should only flip the mode when toggled with no file', async () => {
+    const view = new HtmlFileView(leaf, pluginSettingsComponent);
+
+    await view.toggleSourceModeAsync();
+
+    expect(view.isSourceMode).toBe(true);
+    expect(vi.mocked(HtmlEmbedComponent)).not.toHaveBeenCalled();
+  });
+
+  it('should re-render the source when the file changes, keeping the scroll position', async () => {
+    const view = new HtmlFileView(leaf, pluginSettingsComponent);
+    view.load();
+    const file = strictProxy<TFile>({ path: 'page.html' });
+    view.file = file;
+    const readBinary = mockSource(view, '<p>old</p>');
+    await view.onLoadFile(file);
+    await view.toggleSourceModeAsync();
+    const oldSourceEl = view.contentEl.querySelector<HTMLElement>(`.${HTML_SOURCE_CLASS}`);
+    if (oldSourceEl) {
+      oldSourceEl.scrollTop = 40;
+    }
+    readBinary.mockResolvedValue(encode('<p>new</p>'));
+
+    view.app.vault.trigger('modify', file);
+    await vi.waitFor(() => {
+      expect(view.contentEl.querySelector(`.${HTML_SOURCE_CLASS} pre`)?.textContent).toBe('<p>new</p>');
+    });
+    expect(view.contentEl.querySelector<HTMLElement>(`.${HTML_SOURCE_CLASS}`)?.scrollTop).toBe(40);
+  });
+
+  it('should open another file at the top, without the subpath of the previous file', async () => {
+    const view = new HtmlFileView(leaf, pluginSettingsComponent);
+    const file = strictProxy<TFile>({ path: 'page.html' });
+    const otherFile = strictProxy<TFile>({ path: 'other.html' });
+    view.file = file;
+    mockSource(view, '<p>x</p>');
+    await view.onLoadFile(file);
+    view.setEphemeralState({ subpath: '#part' });
+    await view.toggleSourceModeAsync();
+    const oldSourceEl = view.contentEl.querySelector<HTMLElement>(`.${HTML_SOURCE_CLASS}`);
+    if (oldSourceEl) {
+      oldSourceEl.scrollTop = 40;
+    }
+
+    view.file = otherFile;
+    await view.onLoadFile(otherFile);
+    expect(view.contentEl.querySelector<HTMLElement>(`.${HTML_SOURCE_CLASS}`)?.scrollTop).toBe(0);
+
+    await view.toggleSourceModeAsync();
+    expect(vi.mocked(HtmlEmbedComponent).mock.calls.at(-1)?.[0].subpath).toBe('');
+  });
+  it('should ignore a change to another file or in rendered mode', async () => {
+    const view = new HtmlFileView(leaf, pluginSettingsComponent);
+    view.load();
+    const file = strictProxy<TFile>({ path: 'page.html' });
+    view.file = file;
+    const readBinary = mockSource(view, '<p>x</p>');
+    await view.onLoadFile(file);
+
+    view.app.vault.trigger('modify', file);
+    await view.toggleSourceModeAsync();
+    readBinary.mockClear();
+    view.app.vault.trigger('modify', strictProxy<TFile>({}));
+
+    expect(readBinary).not.toHaveBeenCalled();
+  });
+
+  it('should drop a stale source render that a newer one overtook', async () => {
+    const view = new HtmlFileView(leaf, pluginSettingsComponent);
+    await view.setState({ isSourceMode: true }, { history: false });
+    const file = strictProxy<TFile>({ path: 'page.html' });
+    view.file = file;
+    let resolveSlowRead: (data: ArrayBuffer) => void = noop;
+    const readBinary = vi.spyOn(view.app.vault, 'readBinary').mockImplementationOnce(async () =>
+      new Promise<ArrayBuffer>((resolve) => {
+        resolveSlowRead = resolve;
+      })
+    );
+    readBinary.mockResolvedValue(encode('<p>new</p>'));
+
+    const slowRender = view.onLoadFile(file);
+    await vi.waitFor(() => {
+      expect(readBinary).toHaveBeenCalledOnce();
+    });
+    await view.toggleSourceModeAsync();
+    await view.toggleSourceModeAsync();
+    resolveSlowRead(encode('<p>old</p>'));
+    await slowRender;
+
+    expect(view.contentEl.querySelector(`.${HTML_SOURCE_CLASS} pre`)?.textContent).toBe('<p>new</p>');
+  });
+
+  it('should restore the source mode from the view state', async () => {
+    const view = new HtmlFileView(leaf, pluginSettingsComponent);
+    mockSource(view, '<p>x</p>');
+
+    await view.setState({ isSourceMode: true }, { history: false });
+    expect(view.isSourceMode).toBe(true);
+
+    const file = strictProxy<TFile>({ path: 'page.html' });
+    view.file = file;
+    await view.setState({ isSourceMode: false }, { history: false });
+    expect(view.isSourceMode).toBe(false);
+    expect(vi.mocked(HtmlEmbedComponent)).toHaveBeenCalledOnce();
+
+    await view.setState(null, { history: false });
+    expect(view.isSourceMode).toBe(false);
+    expect(vi.mocked(HtmlEmbedComponent)).toHaveBeenCalledOnce();
+  });
+
   it('should not crash when setEphemeralState is called before onLoadFile', () => {
     const view = new HtmlFileView(leaf, pluginSettingsComponent);
 
@@ -129,6 +309,7 @@ describe('HtmlFileView', () => {
       view.setEphemeralState({ subpath: '#test' });
     }).not.toThrow();
   });
+
   describe('find', () => {
     it('should place the find bar between the header and the content', () => {
       const view = new HtmlFileView(leaf, pluginSettingsComponent);
@@ -200,7 +381,7 @@ describe('HtmlFileView', () => {
       const findTarget = castTo<FindBarWithTarget>(view.findBarComponent).findTarget;
 
       expect(findTarget.getDocument()).toBeNull();
-      expect(findTarget.isIsolated()).toBe(false);
+      expect(findTarget.getUnavailableText()).toBeNull();
 
       await view.onLoadFile(strictProxy<TFile>({}));
       const frameDoc = document.implementation.createHTMLDocument();
@@ -208,7 +389,23 @@ describe('HtmlFileView', () => {
       embedInstance().isFrameIsolated.mockReturnValue(true);
 
       expect(findTarget.getDocument()).toBe(frameDoc);
-      expect(findTarget.isIsolated()).toBe(true);
+      expect(findTarget.getUnavailableText()).toBe('Not available while HTML files are isolated');
+    });
+
+    it('should say find is unavailable in source mode, and search again once the source replaces the page', async () => {
+      const view = new HtmlFileView(leaf, pluginSettingsComponent);
+      const file = strictProxy<TFile>({ path: 'page.html' });
+      view.file = file;
+      mockSource(view, '<p>x</p>');
+      await view.onLoadFile(file);
+      const rerunSpy = vi.spyOn(view.findBarComponent, 'rerun');
+
+      await view.toggleSourceModeAsync();
+
+      const findTarget = castTo<FindBarWithTarget>(view.findBarComponent).findTarget;
+      expect(findTarget.getDocument()).toBeNull();
+      expect(findTarget.getUnavailableText()).toBe('Not available in source view');
+      expect(rerunSpy).toHaveBeenCalledOnce();
     });
 
     it('should open the find bar on Ctrl+F pressed inside the frame, and search again after each load', async () => {
@@ -307,6 +504,10 @@ function embedInstance(): EmbedStub {
   return castTo<EmbedStub>(vi.mocked(HtmlEmbedComponent).mock.results[0]?.value);
 }
 
+function encode(text: string): ArrayBuffer {
+  return new TextEncoder().encode(text).slice().buffer;
+}
+
 function frameLoad(doc: Document): void {
   const params = vi.mocked(HtmlEmbedComponent).mock.calls[0]?.[0];
   params?.onFrameLoad?.(doc);
@@ -317,6 +518,10 @@ async function loadViewAsync(): Promise<HtmlFileView> {
   view.load();
   await view.onLoadFile(strictProxy<TFile>({}));
   return view;
+}
+
+function mockSource(view: HtmlFileView, source: string): MockInstance<(file: TFile) => Promise<ArrayBuffer>> {
+  return vi.spyOn(view.app.vault, 'readBinary').mockResolvedValue(encode(source));
 }
 
 function pressKey(doc: Document, init: KeyboardEventInit): KeyboardEvent {

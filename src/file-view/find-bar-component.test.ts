@@ -25,7 +25,7 @@ const HIDDEN_CLASS = 'embed-html-find-bar-hidden';
 let parentEl: HTMLElement;
 let placeBeforeEl: HTMLElement;
 let frameDoc: Document | null;
-let isIsolated: boolean;
+let unavailableText: null | string;
 let findBar: FindBarComponent;
 
 describe('FindBarComponent', () => {
@@ -195,10 +195,10 @@ describe('FindBarComponent', () => {
 
   it('should say find is unavailable while the frame is isolated', () => {
     frameDoc = null;
-    isIsolated = true;
+    unavailableText = 'Not available here';
     findBar.open('one');
 
-    expect(findBar.getCountText()).toBe('Not available while HTML files are isolated');
+    expect(findBar.getCountText()).toBe('Not available here');
     expect(findBar.el.hasClass('is-unavailable')).toBe(true);
   });
 
@@ -216,7 +216,7 @@ beforeEach(() => {
   castTo<ScrollableElement>(Element.prototype).scrollIntoView = vi.fn();
   setPageParagraphs('one two', 'one', 'One');
   frameDoc = document;
-  isIsolated = false;
+  unavailableText = null;
 
   // The bar's own host lives in a document of its own, so searching the page never finds the bar's text.
   const hostDoc = document.implementation.createHTMLDocument();
@@ -224,7 +224,7 @@ beforeEach(() => {
   placeBeforeEl = parentEl.createDiv();
   const findTarget: FindTarget = {
     getDocument: (): Document | null => frameDoc,
-    isIsolated: (): boolean => isIsolated
+    getUnavailableText: (): null | string => unavailableText
   };
   findBar = new FindBarComponent({ findTarget, parentEl, placeBeforeEl });
   findBar.load();

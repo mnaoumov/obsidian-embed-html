@@ -1,19 +1,60 @@
 import type { MarkdownViewEphemeralState } from '@obsidian-typings/obsidian-public-latest';
+import type {
+  TAbstractFile,
+  TFile,
+  ViewStateResult,
+  WorkspaceLeaf
+} from 'obsidian';
 
+import { invokeAsyncSafely } from '@mnaoumov/typescript-lib/async';
 import {
   FileView,
   Platform,
   Scope,
-  TFile,
-  WorkspaceLeaf
+  setIcon
 } from 'obsidian';
 
 import type { PluginSettingsComponent } from '../settings/plugin-settings-component.ts';
 
+import { decodeHtmlBytes } from '../embed/html-decoding.ts';
 import { HtmlEmbedComponent } from '../embed/html-embed-component.ts';
 import { FindBarComponent } from './find-bar-component.ts';
+import {
+  HTML_SOURCE_CLASS,
+  renderHtmlSource
+} from './html-source-renderer.ts';
+
+/**
+ * The class the file view's content element carries while it shows the source.
+ */
+export const SOURCE_MODE_CLASS = 'embed-html-source-mode';
 
 const FIND_KEY = 'f';
+const FIND_UNAVAILABLE_IN_SOURCE_MODE_TEXT = 'Not available in source view';
+const FIND_UNAVAILABLE_WHILE_ISOLATED_TEXT = 'Not available while HTML files are isolated';
+const SHOW_SOURCE_LABEL = 'Show source';
+const SHOW_RENDERED_PAGE_LABEL = 'Show rendered page';
+
+/**
+ * The CSS properties `HtmlEmbedComponent` writes on its container to size and decorate the page. The source mode
+ * clears them, because they size the pane for a frame it no longer shows.
+ */
+const EMBED_CONTAINER_CSS_PROPS = {
+  'background': '',
+  'border': '',
+  'border-radius': '',
+  'height': '',
+  'max-height': '',
+  'max-width': '',
+  'min-height': '',
+  'min-width': '',
+  'overflow': '',
+  'width': ''
+} as const;
+
+interface HtmlFileViewState extends Record<string, unknown> {
+  readonly isSourceMode?: unknown;
+}
 
 export class HtmlFileView extends FileView {
   public static readonly VIEW_TYPE = 'html-file-view';
@@ -22,8 +63,22 @@ export class HtmlFileView extends FileView {
    */
   public readonly findBarComponent: FindBarComponent;
 
-  private htmlEmbedComponent?: HtmlEmbedComponent;
+  /**
+   * Whether the view shows the file's source rather than the rendered page.
+   *
+   * @returns Whether the source is shown.
+   */
+  public get isSourceMode(): boolean {
+    return this._isSourceMode;
+  }
+
+  private _isSourceMode = false;
+  private htmlEmbedComponent?: HtmlEmbedComponent | undefined;
   private removeFrameKeyListener: (() => void) | null = null;
+  private renderGeneration = 0;
+  private sourceFile: null | TFile = null;
+  private readonly sourceModeActionEl: HTMLElement;
+  private subpath = '';
 
   public constructor(leaf: WorkspaceLeaf, private readonly pluginSettingsComponent: PluginSettingsComponent) {
     super(leaf);
@@ -31,7 +86,7 @@ export class HtmlFileView extends FileView {
     this.findBarComponent = new FindBarComponent({
       findTarget: {
         getDocument: (): Document | null => this.htmlEmbedComponent?.getFrameDocument() ?? null,
-        isIsolated: (): boolean => this.htmlEmbedComponent?.isFrameIsolated() ?? false
+        getUnavailableText: (): null | string => this.getFindUnavailableText()
       },
       parentEl: this.containerEl,
       placeBeforeEl: this.contentEl
@@ -50,6 +105,17 @@ export class HtmlFileView extends FileView {
       this.removeFrameKeyListener?.();
       this.removeFrameKeyListener = null;
     });
+
+    this.sourceModeActionEl = this.addAction('code', SHOW_SOURCE_LABEL, () => {
+      invokeAsyncSafely(async () => this.toggleSourceModeAsync());
+    });
+  }
+
+  public override getState(): Record<string, unknown> {
+    return {
+      ...super.getState(),
+      isSourceMode: this._isSourceMode
+    };
   }
 
   public override getViewType(): string {
@@ -62,27 +128,17 @@ export class HtmlFileView extends FileView {
     this.addAction('search', 'Find in page', () => {
       this.openFind();
     });
+    // The embed re-renders the rendered page itself when the file changes; the source is the view's own.
+    this.registerEvent(this.app.vault.on('modify', (file) => {
+      this.handleFileModified(file);
+    }));
   }
 
   public override async onLoadFile(file: TFile): Promise<void> {
     await super.onLoadFile(file);
-    // The view is reused when another HTML file opens in its tab. The previous file's embed must go, or a change to
-    // that file would render it over the new page.
-    if (this.htmlEmbedComponent) {
-      this.removeChild(this.htmlEmbedComponent);
-    }
-    this.htmlEmbedComponent = new HtmlEmbedComponent({
-      app: this.app,
-      containerEl: this.contentEl,
-      file,
-      onFrameLoad: (doc): void => {
-        this.handleFrameLoad(doc);
-      },
-      pluginSettingsComponent: this.pluginSettingsComponent,
-      subpath: ''
-    });
-    this.addChild(this.htmlEmbedComponent);
-    await this.htmlEmbedComponent.loadFileAsync();
+    // The target belonged to the previous file; the new one's arrives with the ephemeral state.
+    this.subpath = '';
+    await this.renderAsync(file);
   }
 
   /**
@@ -96,7 +152,48 @@ export class HtmlFileView extends FileView {
   public override setEphemeralState(state: unknown): void {
     super.setEphemeralState(state);
     const ephemeralState = state as Pick<MarkdownViewEphemeralState, 'subpath'>;
-    this.htmlEmbedComponent?.setSubpath(ephemeralState.subpath ?? '');
+    this.subpath = ephemeralState.subpath ?? '';
+    this.htmlEmbedComponent?.setSubpath(this.subpath);
+  }
+
+  public override async setState(state: unknown, result: ViewStateResult): Promise<void> {
+    const isSourceMode = (state as HtmlFileViewState | null)?.isSourceMode === true;
+    const previousFile = this.file;
+    const hasModeChanged = isSourceMode !== this._isSourceMode;
+    this._isSourceMode = isSourceMode;
+    await super.setState(state, result);
+    // A state naming the file already shown does not reload it, so the new mode is rendered here.
+    if (hasModeChanged && this.file && this.file === previousFile) {
+      await this.renderAsync(this.file);
+    }
+  }
+
+  /**
+   * Switches between the rendered page and its source. The file is never written.
+   */
+  public async toggleSourceModeAsync(): Promise<void> {
+    this._isSourceMode = !this._isSourceMode;
+    this.app.workspace.requestSaveLayout();
+    if (this.file) {
+      await this.renderAsync(this.file);
+    } else {
+      this.updateSourceModeAction();
+    }
+  }
+
+  private getFindUnavailableText(): null | string {
+    if (this._isSourceMode) {
+      return FIND_UNAVAILABLE_IN_SOURCE_MODE_TEXT;
+    }
+    return this.htmlEmbedComponent?.isFrameIsolated() ? FIND_UNAVAILABLE_WHILE_ISOLATED_TEXT : null;
+  }
+
+  private handleFileModified(file: TAbstractFile): void {
+    if (!this._isSourceMode || !this.file || file !== this.file) {
+      return;
+    }
+    const currentFile = this.file;
+    invokeAsyncSafely(async () => this.renderAsync(currentFile));
   }
 
   private handleFrameKeyDown($event: KeyboardEvent): void {
@@ -128,5 +225,65 @@ export class HtmlFileView extends FileView {
 
     // A live reload replaced the document the matches pointed into.
     this.findBarComponent.rerun();
+  }
+
+  private removeHtmlEmbedComponent(): void {
+    if (!this.htmlEmbedComponent) {
+      return;
+    }
+    this.removeChild(this.htmlEmbedComponent);
+    this.htmlEmbedComponent = undefined;
+  }
+
+  private async renderAsync(file: TFile): Promise<void> {
+    this.renderGeneration++;
+    const renderGeneration = this.renderGeneration;
+    this.updateSourceModeAction();
+    this.contentEl.toggleClass(SOURCE_MODE_CLASS, this._isSourceMode);
+
+    if (!this._isSourceMode) {
+      // The view is reused when another HTML file opens in its tab. The previous file's embed must go, or a change to
+      // that file would render it over the new page.
+      this.removeHtmlEmbedComponent();
+      this.htmlEmbedComponent = new HtmlEmbedComponent({
+        app: this.app,
+        containerEl: this.contentEl,
+        file,
+        onFrameLoad: (doc): void => {
+          this.handleFrameLoad(doc);
+        },
+        pluginSettingsComponent: this.pluginSettingsComponent,
+        subpath: this.subpath
+      });
+      this.addChild(this.htmlEmbedComponent);
+      await this.htmlEmbedComponent.loadFileAsync();
+      // An isolated frame reports no load, so the bar would keep what it said about the source.
+      this.findBarComponent.rerun();
+      return;
+    }
+
+    // Bytes, not `vault.read`, so a page saved in a legacy encoding shows its letters, as in the rendered page.
+    const source = decodeHtmlBytes(await this.app.vault.readBinary(file));
+    if (renderGeneration !== this.renderGeneration) {
+      return;
+    }
+
+    this.removeHtmlEmbedComponent();
+    // A re-render after a change keeps the reader where they were.
+    const previousSourceEl = this.sourceFile === file ? this.contentEl.querySelector(`.${HTML_SOURCE_CLASS}`) : null;
+    const scrollTop = previousSourceEl?.scrollTop ?? 0;
+    this.sourceFile = file;
+    this.contentEl.empty();
+    this.contentEl.setCssProps(EMBED_CONTAINER_CSS_PROPS);
+    const sourceEl = renderHtmlSource(this.contentEl, source);
+    sourceEl.scrollTop = scrollTop;
+    // The page the matches pointed into is gone.
+    this.findBarComponent.rerun();
+  }
+
+  private updateSourceModeAction(): void {
+    const label = this._isSourceMode ? SHOW_RENDERED_PAGE_LABEL : SHOW_SOURCE_LABEL;
+    setIcon(this.sourceModeActionEl, this._isSourceMode ? 'book-open' : 'code');
+    this.sourceModeActionEl.setAttribute('aria-label', label);
   }
 }
