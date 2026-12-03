@@ -28,31 +28,36 @@ function buildSvg(width: number): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="5"></svg>`;
 }
 
-beforeAll(() => {
-  vault.populate({
-    [`${DIRECTORY}/assets/a b.svg`]: buildSvg(7),
-    [`${DIRECTORY}/assets/bg.svg`]: buildSvg(9),
-    [`${DIRECTORY}/assets/deferred.js`]: 'window.deferredSawBody = document.body !== null;',
-    [`${DIRECTORY}/assets/main.css`]: 'body { background-image: url("bg.svg"); }',
-    [`${DIRECTORY}/assets/plain.js`]: 'window.plainText = "</script>";',
-    [`${DIRECTORY}/page.html`]: '<html><head><link rel="stylesheet" href="assets/main.css">'
-      + '<script src="assets/plain.js"></script><script defer src="assets/deferred.js"></script></head><body>'
-      + '<img id="image" src="assets/a b.svg"><img id="set" srcset="assets/a%20b.svg 1x"><img id="secret" src="../isolation-resources/note.md">'
-      + '<script>window.addEventListener("load", function () {'
-      + 'var background = getComputedStyle(document.body).backgroundImage;'
-      + 'var el = new Image();'
-      + 'el.onload = el.onerror = function () { parent.postMessage({ background: el.naturalWidth, deferredSawBody: window.deferredSawBody, '
-      + 'image: document.getElementById("image").naturalWidth, plainText: window.plainText, '
-      + `probe: "${PROBE}", secret: document.getElementById("secret").getAttribute("src"), set: document.getElementById("set").naturalWidth }, "*"); };`
-      + 'el.src = background.slice(5, -2);'
-      + '});</script></body></html>',
-    [NOTE_PATH]: `# Note\n\n![[${DIRECTORY}/page.html]]\n`
-  });
+const FILES = {
+  [`${DIRECTORY}/assets/a b.svg`]: buildSvg(7),
+  [`${DIRECTORY}/assets/bg.svg`]: buildSvg(9),
+  [`${DIRECTORY}/assets/deferred.js`]: 'window.deferredSawBody = document.body !== null;',
+  [`${DIRECTORY}/assets/main.css`]: 'body { background-image: url("bg.svg"); }',
+  [`${DIRECTORY}/assets/plain.js`]: 'window.plainText = "</script>";',
+  [`${DIRECTORY}/page.html`]: '<html><head><link rel="stylesheet" href="assets/main.css">'
+    + '<script src="assets/plain.js"></script><script defer src="assets/deferred.js"></script></head><body>'
+    + '<img id="image" src="assets/a b.svg"><img id="set" srcset="assets/a%20b.svg 1x"><img id="secret" src="../isolation-resources/note.md">'
+    + '<script>window.addEventListener("load", function () {'
+    + 'var background = getComputedStyle(document.body).backgroundImage;'
+    + 'var el = new Image();'
+    + 'el.onload = el.onerror = function () { parent.postMessage({ background: el.naturalWidth, deferredSawBody: window.deferredSawBody, '
+    + 'image: document.getElementById("image").naturalWidth, plainText: window.plainText, '
+    + `probe: "${PROBE}", secret: document.getElementById("secret").getAttribute("src"), set: document.getElementById("set").naturalWidth }, "*"); };`
+    + 'el.src = background.slice(5, -2);'
+    + '});</script></body></html>',
+  [NOTE_PATH]: `# Note\n\n![[${DIRECTORY}/page.html]]\n`
+};
+const FILE_PATHS = Object.keys(FILES);
+
+beforeAll(async () => {
+  vault.populate(FILES);
+  await vault.syncToDevice();
 });
+
 describe('isolated vault resources', () => {
   it('should load the vault images and scripts the page names, and not a note', async () => {
     const result = await evalInObsidian({
-      async callback({ app, lib: { waitUntil }, NOTE_PATH: notePath, PROBE: probe }) {
+      async callback({ app, FILE_PATHS: filePaths, lib: { waitUntil }, NOTE_PATH: notePath, PROBE: probe }) {
         interface EmbedHtmlSettings {
           // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- Tests reassign this member to configure the fixture.
           shouldIsolateHtmlFiles: boolean;
@@ -131,6 +136,10 @@ describe('isolated vault resources', () => {
             settings.shouldIsolateHtmlFiles = true;
           });
 
+          await waitUntil({
+            message: 'the vault did not index the populated files',
+            predicate: () => filePaths.every((path) => app.vault.getFileByPath(path) !== null)
+          });
           const noteFile = app.vault.getFileByPath(notePath);
           if (!noteFile) {
             return { error: 'note not found' };
@@ -159,7 +168,7 @@ describe('isolated vault resources', () => {
           });
         }
       },
-      input: { NOTE_PATH, PROBE },
+      input: { FILE_PATHS, NOTE_PATH, PROBE },
       vaultPath: vault.path
     });
 
