@@ -152,7 +152,13 @@ export class HtmlFileView extends FileView {
   public override setEphemeralState(state: unknown): void {
     super.setEphemeralState(state);
     const ephemeralState = state as Pick<MarkdownViewEphemeralState, 'subpath'>;
-    this.subpath = ephemeralState.subpath ?? '';
+    const subpath = ephemeralState.subpath ?? '';
+    // Opening a file applies a state right after the page is rendered. With no target before or after, rendering again
+    // would only replace the frame under the reader, losing the selection and a search just started.
+    if (subpath === '' && this.subpath === '') {
+      return;
+    }
+    this.subpath = subpath;
     this.htmlEmbedComponent?.setSubpath(this.subpath);
   }
 
