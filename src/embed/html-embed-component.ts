@@ -29,6 +29,7 @@ import {
   ISOLATED_SANDBOX_TOKENS,
   parseSizeMessage
 } from './isolated-frame.ts';
+import { inlineIsolatedResourcesAsync } from './isolated-resources.ts';
 import { addOpenInExternalBrowserButton } from './open-in-external-browser-button.ts';
 import { measureStickyOverlap } from './sticky-overlap.ts';
 
@@ -181,15 +182,24 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
     const stylesheetUrls = new Set<string>();
     await this.inlineStylesheetsAsync(parsedDoc, resourceUrl, stylesheetUrls);
 
+    // Read once per render, so a settings switch reaches the embeds rendered after it and never turns a
+    // live frame half-isolated.
+    const isIsolated = this.pluginSettingsComponent.settings.shouldIsolateHtmlFiles;
+    if (isIsolated) {
+      await inlineIsolatedResourcesAsync({
+        app: this.app,
+        doc: parsedDoc,
+        file: this.file
+      });
+    }
+
     if (renderGeneration !== this.renderGeneration) {
       return;
     }
     this.stylesheetUrls = stylesheetUrls;
 
-    // Read once per render, so a settings switch reaches the embeds rendered after it and never turns a
-    // live frame half-isolated.
-    this.isIsolated = this.pluginSettingsComponent.settings.shouldIsolateHtmlFiles;
-    if (this.isIsolated) {
+    this.isIsolated = isIsolated;
+    if (isIsolated) {
       this.prepareIsolatedDocument(parsedDoc);
     }
 

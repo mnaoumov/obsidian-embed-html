@@ -109,7 +109,7 @@ class CssInliner {
 
   public async inlineAsync(params: InlineParams): Promise<string> {
     const withInlinedImports = await this.inlineImportsAsync(params);
-    return rewriteUrls(withInlinedImports, params.cssUrl);
+    return await replaceCssUrlsAsync(withInlinedImports, (url) => Promise.resolve(resolveUrl(url, params.cssUrl)));
   }
 
   private async inlineImportAsync(params: InlineImportParams): Promise<string> {
@@ -176,6 +176,26 @@ export async function inlineCssAsync(params: InlineCssAsyncParams): Promise<stri
     css: params.css,
     cssUrl: params.cssUrl
   });
+}
+
+/**
+ * Replaces the targets of the `url(…)`s in a piece of CSS.
+ *
+ * @param css - The CSS.
+ * @param replaceAsync - Returns the new target of a `url(…)`, or `null` to leave it as it is.
+ * @returns The rewritten CSS.
+ */
+export async function replaceCssUrlsAsync(css: string, replaceAsync: (url: string) => Promise<null | string>): Promise<string> {
+  let result = '';
+  let copiedUpTo = 0;
+  for (const match of css.matchAll(URL_REG_EXP)) {
+    const newUrl = await replaceAsync(unquote(getMandatoryNamedGroup(match, 'value')));
+    result += css.slice(copiedUpTo, match.index);
+    result += newUrl === null ? match[0] : `url("${newUrl}")`;
+    copiedUpTo = match.index + match[0].length;
+  }
+  result += css.slice(copiedUpTo);
+  return result;
 }
 
 /**
@@ -254,19 +274,6 @@ function resolveUrl(target: string, cssUrl: string): null | string {
   } catch {
     return null;
   }
-}
-
-function rewriteUrls(css: string, cssUrl: string): string {
-  let result = '';
-  let copiedUpTo = 0;
-  for (const match of css.matchAll(URL_REG_EXP)) {
-    const resolvedUrl = resolveUrl(unquote(getMandatoryNamedGroup(match, 'value')), cssUrl);
-    result += css.slice(copiedUpTo, match.index);
-    result += resolvedUrl === null ? match[0] : `url("${resolvedUrl}")`;
-    copiedUpTo = match.index + match[0].length;
-  }
-  result += css.slice(copiedUpTo);
-  return result;
 }
 
 function unquote(value: string): string {
