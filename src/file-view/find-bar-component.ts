@@ -46,7 +46,6 @@ export const FIND_BAR_CLASS = 'embed-html-find-bar';
 
 const HIDDEN_CLASS = 'embed-html-find-bar-hidden';
 const FIND_DEBOUNCE_IN_MILLISECONDS = 200;
-const UNAVAILABLE_TEXT = 'Not available while HTML files are isolated';
 
 /**
  * The document the find bar searches.
@@ -60,11 +59,11 @@ export interface FindTarget {
   readonly getDocument: () => Document | null;
 
   /**
-   * Whether the document is out of reach on purpose, so the bar should say find is unavailable.
+   * Returns what the bar should say when the document is out of reach on purpose.
    *
-   * @returns Whether the document is isolated.
+   * @returns The text, or `null` when the document is not out of reach on purpose.
    */
-  readonly isIsolated: () => boolean;
+  readonly getUnavailableText: () => null | string;
 }
 
 interface FindBarComponentConstructorParams {
@@ -294,11 +293,12 @@ export class FindBarComponent extends ComponentEx {
 
     const doc = this.findTarget.getDocument();
     if (!doc) {
-      if (this.findTarget.isIsolated()) {
-        this.el.toggleClass('is-unavailable', true);
-        this.countEl.setText(UNAVAILABLE_TEXT);
-      } else {
+      const unavailableText = this.findTarget.getUnavailableText();
+      if (unavailableText === null) {
         this.updateCount();
+      } else {
+        this.el.toggleClass('is-unavailable', true);
+        this.countEl.setText(unavailableText);
       }
       return;
     }

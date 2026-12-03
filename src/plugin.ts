@@ -14,6 +14,7 @@ import { HtmlEmbedRegistryComponent } from './embed/html-embed-registry-componen
 import { FindInHtmlFileCommandHandler } from './file-view/find-in-html-file-command-handler.ts';
 import { HtmlFileViewComponent } from './file-view/html-file-view-component.ts';
 import { OpenInNewTabComponent } from './file-view/open-in-new-tab-component.ts';
+import { ToggleSourceModeCommandHandler } from './file-view/toggle-source-mode-command-handler.ts';
 import { HtmlExtensions } from './html-extensions.ts';
 import { RemoteHtmlEmbedsComponent } from './remote-embed/remote-html-embeds-component.ts';
 import { PluginSettingsComponent } from './settings/plugin-settings-component.ts';
@@ -103,6 +104,9 @@ export class Plugin extends PluginBase {
         pluginId: this.manifest.id,
         pluginNoticeComponent: this.pluginNoticeComponent,
         pluginVersion: this.manifest.version
+      }),
+      new ToggleSourceModeCommandHandler({
+        app: this.app
       })
     ]);
   }

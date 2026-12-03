@@ -114,6 +114,8 @@ import { HtmlFileViewComponent } from './file-view/html-file-view-component.ts';
 // eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
 import { OpenInNewTabComponent } from './file-view/open-in-new-tab-component.ts';
 // eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
+import { ToggleSourceModeCommandHandler } from './file-view/toggle-source-mode-command-handler.ts';
+// eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
 import { HtmlExtensions } from './html-extensions.ts';
 // eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
 import { Plugin } from './plugin.ts';
@@ -208,7 +210,7 @@ describe('Plugin', () => {
     expect(openInNewTabParams?.pluginSettingsComponent).toBe(settingsComponent);
   });
 
-  it('should register the find, report bug and open demo vault command handlers', async () => {
+  it('should register the find, report bug, open demo vault and toggle source view command handlers', async () => {
     const registerCommandHandlersSpy = vi.spyOn(CommandHandlerComponent.prototype, 'registerCommandHandlers');
 
     await createLoadedPlugin();
@@ -220,7 +222,8 @@ describe('Plugin', () => {
     expect(pluginCommandHandlers).toStrictEqual([
       expect.any(FindInHtmlFileCommandHandler),
       expect.any(OpenBugReportCommandHandler),
-      expect.any(OpenDemoVaultCommandHandler)
+      expect.any(OpenDemoVaultCommandHandler),
+      expect.any(ToggleSourceModeCommandHandler)
     ]);
   });
 

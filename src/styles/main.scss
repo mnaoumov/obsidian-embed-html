@@ -52,3 +52,51 @@
     white-space: normal;
   }
 }
+
+// The file view's source mode: a read-only, selectable copy of the file, colored with the theme's own code tokens.
+.embed-html-source-mode {
+  overflow: hidden;
+  padding: 0;
+}
+
+.embed-html-source {
+  height: 100%;
+  overflow: auto;
+  user-select: text;
+
+  pre {
+    margin: 0;
+    padding: var(--size-4-4);
+    font-family: var(--font-monospace);
+    font-size: var(--code-size);
+    color: var(--code-normal);
+    background-color: var(--code-background);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    tab-size: 2;
+  }
+}
+
+.embed-html-source-attribute {
+  color: var(--code-property);
+}
+
+.embed-html-source-comment {
+  color: var(--code-comment);
+}
+
+.embed-html-source-doctype {
+  color: var(--code-keyword);
+}
+
+.embed-html-source-punctuation {
+  color: var(--code-punctuation);
+}
+
+.embed-html-source-string {
+  color: var(--code-string);
+}
+
+.embed-html-source-tag {
+  color: var(--code-tag);
+}
