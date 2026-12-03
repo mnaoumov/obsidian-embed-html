@@ -18,10 +18,11 @@ This vault demonstrates the [Embed HTML](https://community.obsidian.md/plugins/e
 12. [12 Sticky Table Headers](<./12 Sticky Table Headers.md>) — Anchor jumps land below a sticky header instead of underneath it
 13. [13 External Stylesheets and Assets](<./13 External Stylesheets and Assets.md>) — Stylesheets, scripts, images and fonts loaded from other files
 14. [14 Remote HTML Pages](<./14 Remote HTML Pages.md>) — Embed a page from the web or your local network by its address
+15. [15 Isolation](<./15 Isolation.md>) — Run HTML files you do not trust in a frame that cannot reach Obsidian (with live buttons)
 
 ## Reference
 
-- [15 Settings](<./15 Settings.md>) — Every setting, by the key it is stored under in `data.json`
+- [16 Settings](<./16 Settings.md>) — Every setting, by the key it is stored under in `data.json`
 
 ## Interactive buttons
 

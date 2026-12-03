@@ -34,6 +34,7 @@ interface EmbedHtmlSettings {
   defaultMinHeight: string;
   defaultMinWidth: string;
   defaultWidth: string;
+  shouldIsolateHtmlFiles: boolean;
   shouldOpenInNewTab: boolean;
   shouldShowOpenInExternalBrowserButton: boolean;
 }
@@ -66,6 +67,7 @@ const DEFAULT_SETTINGS: EmbedHtmlSettings = {
   defaultMinHeight: '',
   defaultMinWidth: '',
   defaultWidth: '100%',
+  shouldIsolateHtmlFiles: false,
   shouldOpenInNewTab: false,
   shouldShowOpenInExternalBrowserButton: true
 };
@@ -83,6 +85,7 @@ const SETTING_LABELS: Record<keyof EmbedHtmlSettings, string> = {
   defaultMinHeight: 'Default min height',
   defaultMinWidth: 'Default min width',
   defaultWidth: 'Default width',
+  shouldIsolateHtmlFiles: 'Isolate HTML files',
   shouldOpenInNewTab: 'Open in new tab',
   shouldShowOpenInExternalBrowserButton: 'Show open in external browser button'
 };
