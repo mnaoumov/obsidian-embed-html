@@ -63,7 +63,8 @@ function runFrameScript(params: FrameHarnessParams): FrameHarness {
     addEventListener: (type: string, listener: Listener): void => {
       listeners.set(type, [...(listeners.get(type) ?? []), listener]);
     },
-    getComputedStyle: (el: Element): CSSStyleDeclaration => window.getComputedStyle(el),
+    // The document has no browsing context, so a real computed style is empty; the tests set inline styles only.
+    getComputedStyle: (el: HTMLElement): CSSStyleDeclaration => el.style,
     innerWidth: 800,
     ResizeObserver: params.hasResizeObserver === false ? undefined : FakeResizeObserver
   };
