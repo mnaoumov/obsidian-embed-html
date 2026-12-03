@@ -20,6 +20,9 @@ import { PluginSettings } from '../settings/plugin-settings.ts';
 import { HtmlEmbedComponent } from './html-embed-component.ts';
 import {
   CONFIG_MESSAGE_CHANNEL,
+  FIND_MESSAGE_CHANNEL,
+  FIND_RESULT_MESSAGE_CHANNEL,
+  KEY_MESSAGE_CHANNEL,
   SIZE_MESSAGE_CHANNEL
 } from './isolated-frame.ts';
 
@@ -27,6 +30,8 @@ interface Harness {
   readonly component: HtmlEmbedComponent;
   readonly containerEl: HTMLElement;
   readonly iframeEl: HTMLIFrameElement;
+  readonly onFrameKey: ReturnType<typeof vi.fn>;
+  readonly onFrameLoad: ReturnType<typeof vi.fn>;
   readonly parsed: Document;
 }
 
@@ -69,10 +74,14 @@ async function createHarness(params: HarnessParams = {}): Promise<Harness> {
     containerEl.setAttr('alt', params.alt);
   }
 
+  const onFrameKey = vi.fn();
+  const onFrameLoad = vi.fn();
   const component = new HtmlEmbedComponent({
     app,
     containerEl,
     file: strictProxy<TFile>({ basename: 'file', name: 'file.html', path: 'file.html' }),
+    onFrameKey,
+    onFrameLoad,
     pluginSettingsComponent: strictProxy<PluginSettingsComponent>({ settings }),
     subpath: params.subpath ?? ''
   });
@@ -84,7 +93,7 @@ async function createHarness(params: HarnessParams = {}): Promise<Harness> {
     throw new Error('No iframe rendered');
   }
   const parsed = new DOMParser().parseFromString(iframeEl.srcdoc, 'text/html');
-  return { component, containerEl, iframeEl, parsed };
+  return { component, containerEl, iframeEl, onFrameKey, onFrameLoad, parsed };
 }
 
 function postFromFrame(iframeEl: HTMLIFrameElement, data: unknown, source: null | Window = iframeEl.contentWindow): void {
@@ -190,6 +199,75 @@ describe('HtmlEmbedComponent isolated mode', () => {
     await component.loadFileAsync();
 
     expect(addEventListener.mock.calls.filter(([type]) => type === 'message')).toHaveLength(0);
+
+    component.unload();
+  });
+
+  it('should tell the host that an isolated frame loaded, without a document', async () => {
+    const { component, iframeEl, onFrameLoad } = await createHarness();
+    onFrameLoad.mockClear();
+
+    iframeEl.dispatchEvent(new Event('load'));
+
+    expect(onFrameLoad).toHaveBeenCalledExactlyOnceWith(null);
+
+    component.unload();
+  });
+
+  it('should search through the frame and report only answers to the current search', async () => {
+    const { component, iframeEl } = await createHarness();
+    const contentWindow = iframeEl.contentWindow;
+    if (!contentWindow) {
+      throw new Error('No content window');
+    }
+    const postMessage = vi.spyOn(contentWindow, 'postMessage').mockImplementation(vi.fn());
+    const onResult = vi.fn();
+
+    component.find({ onResult: vi.fn(), preferredIndex: 0, query: 'old' });
+    const session = component.find({ onResult, preferredIndex: 1, query: ' a.b ' });
+    expect(postMessage).toHaveBeenLastCalledWith({
+      action: { pattern: expect.stringMatching(/^a\\.b$/u) as string, preferredIndex: 1, type: 'find' },
+      channel: FIND_MESSAGE_CHANNEL,
+      searchId: 2
+    }, '*');
+
+    postFromFrame(iframeEl, { channel: FIND_RESULT_MESSAGE_CHANNEL, count: 9, currentIndex: 0, searchId: 1 });
+    postFromFrame(iframeEl, { channel: FIND_RESULT_MESSAGE_CHANNEL, count: 9, currentIndex: 0, searchId: 2 }, window);
+    expect(onResult).not.toHaveBeenCalled();
+    postFromFrame(iframeEl, { channel: FIND_RESULT_MESSAGE_CHANNEL, count: 3, currentIndex: 1, searchId: 2 });
+    expect(onResult).toHaveBeenCalledExactlyOnceWith({ count: 3, currentIndex: 1, searchId: 2 });
+
+    session?.navigate(1);
+    expect(postMessage).toHaveBeenLastCalledWith({ action: { direction: 1, type: 'navigate' }, channel: FIND_MESSAGE_CHANNEL, searchId: 2 }, '*');
+    session?.clear();
+    expect(postMessage).toHaveBeenLastCalledWith({ action: { type: 'clear' }, channel: FIND_MESSAGE_CHANNEL, searchId: 2 }, '*');
+    postFromFrame(iframeEl, { channel: FIND_RESULT_MESSAGE_CHANNEL, count: 0, currentIndex: -1, searchId: 2 });
+    expect(onResult).toHaveBeenCalledOnce();
+
+    component.unload();
+  });
+
+  it('should pass on a key the frame reports only while the frame has the keyboard', async () => {
+    const { component, iframeEl, onFrameKey } = await createHarness();
+    const key = { channel: KEY_MESSAGE_CHANNEL, key: 'find', selectedText: 'x' };
+
+    postFromFrame(iframeEl, key);
+    expect(onFrameKey).not.toHaveBeenCalled();
+
+    vi.spyOn(document, 'activeElement', 'get').mockReturnValue(iframeEl);
+    postFromFrame(iframeEl, key);
+    expect(onFrameKey).toHaveBeenCalledExactlyOnceWith({ key: 'find', selectedText: 'x' });
+
+    component.unload();
+  });
+
+  it('should search the document itself when the frame is not isolated', async () => {
+    const { component } = await createHarness({ isIsolated: false });
+    const onResult = vi.fn();
+    vi.spyOn(component, 'getFrameDocument').mockReturnValue(document.implementation.createHTMLDocument('frame'));
+
+    expect(component.find({ onResult, preferredIndex: 0, query: 'no such text' })).not.toBeNull();
+    expect(onResult).toHaveBeenCalledExactlyOnceWith({ count: 0, currentIndex: -1 });
 
     component.unload();
   });

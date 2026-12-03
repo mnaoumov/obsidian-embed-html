@@ -8,15 +8,25 @@
  *
  * Everything the parent used to do through `contentDocument` therefore moves into a small script injected
  * into the document itself, which talks to the parent over `postMessage`: it reports the content size,
- * applies the content-width style, sends link clicks to a new window, and scrolls to the `#id` target.
+ * applies the content-width style, sends link clicks to a new window, scrolls to the `#id` target, and finds text for
+ * the file view's find bar.
  *
  * The approach follows `HTML Widget Embed` and `BetterHTMLReader`, which frame pages the same way; the code
  * is written from scratch.
  */
 
 import type { ContentKeyword } from '../sizing/size-spec.ts';
+import type {
+  FindResult,
+  PageFindAction
+} from './find-in-document.ts';
 
 import { CONTENT_KEYWORDS } from '../sizing/size-spec.ts';
+import {
+  PAGE_FIND_CONSTANTS,
+  paintPageFindState,
+  updatePageFindState
+} from './find-in-document.ts';
 
 /**
  * The `sandbox` tokens of an isolated embed. `allow-same-origin` is deliberately absent: it is the one token
@@ -43,6 +53,31 @@ export const SIZE_MESSAGE_CHANNEL = 'embed-html:size';
 export const CONFIG_MESSAGE_CHANNEL = 'embed-html:config';
 
 /**
+ * The `channel` of a find step the parent sends to the frame.
+ */
+export const FIND_MESSAGE_CHANNEL = 'embed-html:find';
+
+/**
+ * The `channel` of the result of a find step the frame sends to the parent.
+ */
+export const FIND_RESULT_MESSAGE_CHANNEL = 'embed-html:find-result';
+
+/**
+ * The `channel` of a key press the frame sends to the parent, which never sees the frame's keyboard.
+ */
+export const KEY_MESSAGE_CHANNEL = 'embed-html:key';
+
+/**
+ * The longest selected text, in characters, the parent accepts from a frame as a query.
+ */
+const MAX_SELECTED_TEXT_LENGTH = 1000;
+
+/**
+ * The largest match count the parent accepts from a frame.
+ */
+const MAX_REPORTED_MATCH_COUNT = 1_000_000;
+
+/**
  * The largest size, in pixels, the parent accepts from a frame. The framed document is untrusted, and an
  * absurd value would only stretch the note.
  */
@@ -53,6 +88,11 @@ const MAX_REPORTED_SIZE_IN_PIXELS = 1_000_000;
  */
 export interface IsolatedFrameConfig {
   /**
+   * Whether the find key is `Cmd+F` rather than `Ctrl+F`.
+   */
+  readonly isMacOS: boolean;
+
+  /**
    * The `#id` target to scroll to, or `''` for none. `mode=extract` is applied before the document is
    * framed, so only the scroll target travels.
    */
@@ -62,6 +102,28 @@ export interface IsolatedFrameConfig {
    * The content keyword the `body` width is set to, or `null` when the width is not content-driven.
    */
   readonly widthContentKeyword: ContentKeyword | null;
+}
+
+/**
+ * The result of a find step in the frame.
+ */
+export interface IsolatedFrameFindResult extends FindResult {
+  /**
+   * The id of the search the result belongs to.
+   */
+  readonly searchId: number;
+}
+
+/**
+ * A key press in the frame.
+ */
+export interface IsolatedFrameKey {
+  readonly key: 'escape' | 'find';
+
+  /**
+   * The text selected in the page, or `''` when there is none. Only `find` carries it.
+   */
+  readonly selectedText: string;
 }
 
 /**
@@ -86,10 +148,26 @@ export function buildConfigMessage(widthContentKeyword: ContentKeyword | null): 
 }
 
 /**
+ * Builds the message that asks the frame to run one step of a search.
+ *
+ * @param searchId - The id of the search, which the frame sends back with the result.
+ * @param action - The step.
+ * @returns The message.
+ */
+export function buildFindMessage(searchId: number, action: PageFindAction): Record<string, unknown> {
+  return {
+    action,
+    channel: FIND_MESSAGE_CHANNEL,
+    searchId
+  };
+}
+
+/**
  * Builds the source of the script injected into an isolated document.
  *
- * The script is plain ES2015 that references nothing but `window`, `document` and `parent`, so it can run in
- * any document and be exercised in a unit test with stand-ins for all three. The configuration is embedded
+ * The script references nothing but `window`, `document`, `parent` and built-in globals, so it can run in any
+ * document and be exercised in a unit test with stand-ins for the first three. Its find steps are the source text of
+ * {@link updatePageFindState} and {@link paintPageFindState}, so an isolated page is searched exactly as any other. The configuration is embedded
  * as JSON with every `<` escaped, so an `#id` holding `</script>` cannot end the element early.
  *
  * @param config - The embed's configuration.
@@ -101,6 +179,13 @@ export function buildIsolatedFrameScript(config: IsolatedFrameConfig): string {
   'use strict';
   var SIZE_CHANNEL = ${JSON.stringify(SIZE_MESSAGE_CHANNEL)};
   var CONFIG_CHANNEL = ${JSON.stringify(CONFIG_MESSAGE_CHANNEL)};
+  var FIND_CHANNEL = ${JSON.stringify(FIND_MESSAGE_CHANNEL)};
+  var FIND_RESULT_CHANNEL = ${JSON.stringify(FIND_RESULT_MESSAGE_CHANNEL)};
+  var KEY_CHANNEL = ${JSON.stringify(KEY_MESSAGE_CHANNEL)};
+  var FIND_CONSTANTS = ${JSON.stringify(PAGE_FIND_CONSTANTS)};
+  var updatePageFindState = (${updatePageFindState.toString()});
+  var paintPageFindState = (${paintPageFindState.toString()});
+  var findState = { currentIndex: -1, ranges: [] };
   var CONTENT_KEYWORDS = ${JSON.stringify(CONTENT_KEYWORDS)};
   var widthKeyword = null;
   var widthStyleEl = null;
@@ -142,6 +227,16 @@ export function buildIsolatedFrameScript(config: IsolatedFrameConfig): string {
     lastHeight = -1;
     lastWidth = -1;
     report();
+  }
+
+  function find(data) {
+    updatePageFindState(document, findState, data.action, FIND_CONSTANTS);
+    paintPageFindState(document, findState, FIND_CONSTANTS);
+    parent.postMessage({ channel: FIND_RESULT_CHANNEL, count: findState.ranges.length, currentIndex: findState.currentIndex, searchId: data.searchId }, '*');
+  }
+
+  function postKey(key, selectedText) {
+    parent.postMessage({ channel: KEY_CHANNEL, key: key, selectedText: selectedText }, '*');
   }
 
   function measureStickyOverlap(el) {
@@ -205,15 +300,26 @@ export function buildIsolatedFrameScript(config: IsolatedFrameConfig): string {
     }
   }, true);
 
+  document.addEventListener('keydown', function (event) {
+    var isModifierPressed = config.isMacOS ? event.metaKey : event.ctrlKey;
+    if (isModifierPressed && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f') {
+      event.preventDefault();
+      postKey('find', String(document.getSelection() || ''));
+    } else if (event.key === 'Escape') {
+      postKey('escape', '');
+    }
+  });
+
   window.addEventListener('message', function (event) {
     if (event.source !== parent) {
       return;
     }
     var data = event.data;
-    if (!data || data.channel !== CONFIG_CHANNEL) {
-      return;
+    if (data && data.channel === CONFIG_CHANNEL) {
+      applyWidthKeyword(data.widthContentKeyword);
+    } else if (data && data.channel === FIND_CHANNEL) {
+      find(data);
     }
-    applyWidthKeyword(data.widthContentKeyword);
   });
 
   window.addEventListener('load', function () {
@@ -231,6 +337,39 @@ export function buildIsolatedFrameScript(config: IsolatedFrameConfig): string {
 }
 
 /**
+ * Reads the result of a find step from a message the frame posted.
+ *
+ * @param data - The message's `data`, which is untrusted.
+ * @returns The result, or `null` when the message is not a valid one.
+ */
+export function parseFindResultMessage(data: unknown): IsolatedFrameFindResult | null {
+  const record = toRecord(data, FIND_RESULT_MESSAGE_CHANNEL);
+  const count = record?.['count'];
+  const currentIndex = record?.['currentIndex'];
+  const searchId = record?.['searchId'];
+  if (!checkIsInteger(count, 0, MAX_REPORTED_MATCH_COUNT) || !checkIsInteger(currentIndex, count === 0 ? -1 : 0, count - 1) || typeof searchId !== 'number') {
+    return null;
+  }
+  return { count, currentIndex, searchId };
+}
+
+/**
+ * Reads a key press from a message the frame posted.
+ *
+ * @param data - The message's `data`, which is untrusted.
+ * @returns The key press, or `null` when the message is not a valid one.
+ */
+export function parseKeyMessage(data: unknown): IsolatedFrameKey | null {
+  const record = toRecord(data, KEY_MESSAGE_CHANNEL);
+  const key = record?.['key'];
+  const selectedText = record?.['selectedText'];
+  if ((key !== 'escape' && key !== 'find') || typeof selectedText !== 'string') {
+    return null;
+  }
+  return { key, selectedText: selectedText.length > MAX_SELECTED_TEXT_LENGTH ? '' : selectedText };
+}
+
+/**
  * Reads a size report from a message the frame posted.
  *
  * The framed document is untrusted, and its own scripts can post anything, so only a well-formed report with
@@ -240,16 +379,25 @@ export function buildIsolatedFrameScript(config: IsolatedFrameConfig): string {
  * @returns The size, or `null` when the message is not a valid size report.
  */
 export function parseSizeMessage(data: unknown): IsolatedFrameSize | null {
-  if (typeof data !== 'object' || data === null) {
-    return null;
-  }
-  const record = data as Record<string, unknown>;
-  if (record['channel'] !== SIZE_MESSAGE_CHANNEL) {
+  const record = toRecord(data, SIZE_MESSAGE_CHANNEL);
+  if (!record) {
     return null;
   }
   const height = toReportedSize(record['height']);
   const width = toReportedSize(record['width']);
   return height === null || width === null ? null : { height, width };
+}
+
+function checkIsInteger(value: unknown, min: number, max: number): value is number {
+  return Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max;
+}
+
+function toRecord(data: unknown, channel: string): null | Record<string, unknown> {
+  if (typeof data !== 'object' || data === null) {
+    return null;
+  }
+  const record = data as Record<string, unknown>;
+  return record['channel'] === channel ? record : null;
 }
 
 function toReportedSize(value: unknown): null | number {

@@ -776,6 +776,7 @@ describe('HtmlEmbedComponent', () => {
       });
 
       expect(component.getFrameDocument()).toBeNull();
+      expect(component.find({ onResult: vi.fn(), preferredIndex: 0, query: 'x' })).toBeNull();
 
       await component.loadFileAsync();
 
@@ -786,12 +787,10 @@ describe('HtmlEmbedComponent', () => {
       expect(findClickHandler(mockContentDocument.addEventListener)).not.toBeNull();
       expect(onFrameLoad).toHaveBeenCalledExactlyOnceWith(mockContentDocument);
       expect(component.getFrameDocument()).toBe(mockContentDocument);
-      expect(component.isFrameIsolated()).toBe(false);
 
       // An isolated frame's document is out of reach, whatever the element reports.
       castTo<ComponentWithIsolation>(component).isIsolated = true;
       expect(component.getFrameDocument()).toBeNull();
-      expect(component.isFrameIsolated()).toBe(true);
     });
 
     it('should return early from load handler when contentDocument is null', async () => {

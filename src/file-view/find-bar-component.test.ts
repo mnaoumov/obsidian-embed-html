@@ -8,8 +8,13 @@ import {
   vi
 } from 'vitest';
 
+import type {
+  FindRequest,
+  FindSession
+} from '../embed/find-in-document.ts';
 import type { FindTarget } from './find-bar-component.ts';
 
+import { findInDocument } from '../embed/find-in-document.ts';
 import {
   FIND_BAR_CLASS,
   FindBarComponent
@@ -27,6 +32,8 @@ let placeBeforeEl: HTMLElement;
 let frameDoc: Document | null;
 let unavailableText: null | string;
 let findBar: FindBarComponent;
+let findRequests: FindRequest[];
+let deferredSession: FindSession | null;
 
 describe('FindBarComponent', () => {
   it('should place a hidden bar before the given element', () => {
@@ -193,13 +200,31 @@ describe('FindBarComponent', () => {
     expect(findBar.el.hasClass('is-unavailable')).toBe(false);
   });
 
-  it('should say find is unavailable while the frame is isolated', () => {
+  it('should say find is unavailable when there is no page to search on purpose', () => {
     frameDoc = null;
     unavailableText = 'Not available here';
     findBar.open('one');
 
     expect(findBar.getCountText()).toBe('Not available here');
     expect(findBar.el.hasClass('is-unavailable')).toBe(true);
+  });
+
+  it('should show the result of a page that answers later, and keep the match when searched again before it answers', () => {
+    const clear = vi.fn();
+    const navigate = vi.fn();
+    deferredSession = { clear, navigate };
+    findBar.open('one');
+    expect(findBar.getCountText()).toBe('');
+
+    findRequests[0]?.onResult({ count: 3, currentIndex: 2 });
+    expect(findBar.getCountText()).toBe('3 / 3');
+    findBar.navigate(1);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(1);
+
+    findBar.rerun();
+    expect(clear).toHaveBeenCalledOnce();
+    findBar.rerun();
+    expect(findRequests.map((request) => request.preferredIndex)).toEqual([0, 2, 2]);
   });
 
   it('should clear what it painted and remove the bar on unload', () => {
@@ -216,6 +241,8 @@ beforeEach(() => {
   castTo<ScrollableElement>(Element.prototype).scrollIntoView = vi.fn();
   setPageParagraphs('one two', 'one', 'One');
   frameDoc = document;
+  findRequests = [];
+  deferredSession = null;
   unavailableText = null;
 
   // The bar's own host lives in a document of its own, so searching the page never finds the bar's text.
@@ -223,7 +250,13 @@ beforeEach(() => {
   parentEl = hostDoc.body.createDiv();
   placeBeforeEl = parentEl.createDiv();
   const findTarget: FindTarget = {
-    getDocument: (): Document | null => frameDoc,
+    find: (request): FindSession | null => {
+      findRequests.push(request);
+      if (deferredSession) {
+        return deferredSession;
+      }
+      return frameDoc ? findInDocument(frameDoc, request) : null;
+    },
     getUnavailableText: (): null | string => unavailableText
   };
   findBar = new FindBarComponent({ findTarget, parentEl, placeBeforeEl });

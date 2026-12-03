@@ -20,7 +20,9 @@ In an open HTML file, press `Ctrl+F` (`Cmd+F` on macOS), click the search button
 
 Text you selected in the page becomes the query when the bar opens. Open `html/sections.html` and search for `section` to try it.
 
-While the **Isolate HTML files** setting is on, Obsidian cannot read the page, so the bar says that find is not available. It says the same while source is shown, as described below.
+It works while the **Isolate HTML files** setting is on too, with one difference: Obsidian cannot read an isolated page, so the selected text becomes the query only when you press `Ctrl+F` (`Cmd+F`) inside the page.
+
+While the source is shown, as described below, the bar says that find is not available.
 
 ## Open in a new tab
 

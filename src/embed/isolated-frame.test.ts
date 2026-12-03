@@ -10,9 +10,15 @@ import type { IsolatedFrameConfig } from './isolated-frame.ts';
 
 import {
   buildConfigMessage,
+  buildFindMessage,
   buildIsolatedFrameScript,
   CONFIG_MESSAGE_CHANNEL,
+  FIND_MESSAGE_CHANNEL,
+  FIND_RESULT_MESSAGE_CHANNEL,
   ISOLATED_SANDBOX_TOKENS,
+  KEY_MESSAGE_CHANNEL,
+  parseFindResultMessage,
+  parseKeyMessage,
   parseSizeMessage,
   SIZE_MESSAGE_CHANNEL
 } from './isolated-frame.ts';
@@ -98,6 +104,49 @@ describe('buildConfigMessage', () => {
   });
 });
 
+describe('buildFindMessage', () => {
+  it('should carry the search id and the step on the find channel', () => {
+    expect(buildFindMessage(7, { type: 'clear' })).toEqual({ action: { type: 'clear' }, channel: FIND_MESSAGE_CHANNEL, searchId: 7 });
+  });
+});
+
+describe('parseFindResultMessage', () => {
+  it.each([
+    { count: 3, currentIndex: 2, searchId: 1 },
+    { count: 0, currentIndex: -1, searchId: 1 }
+  ])('should accept %j', (result) => {
+    expect(parseFindResultMessage({ channel: FIND_RESULT_MESSAGE_CHANNEL, ...result })).toEqual(result);
+  });
+
+  it.each([
+    null,
+    { channel: 'other', count: 1, currentIndex: 0, searchId: 1 },
+    { channel: FIND_RESULT_MESSAGE_CHANNEL, count: 1.5, currentIndex: 0, searchId: 1 },
+    { channel: FIND_RESULT_MESSAGE_CHANNEL, count: 1e9, currentIndex: 0, searchId: 1 },
+    { channel: FIND_RESULT_MESSAGE_CHANNEL, count: 1, currentIndex: 1, searchId: 1 },
+    { channel: FIND_RESULT_MESSAGE_CHANNEL, count: 1, currentIndex: -1, searchId: 1 },
+    { channel: FIND_RESULT_MESSAGE_CHANNEL, count: 1, currentIndex: 0, searchId: '1' }
+  ])('should reject %j', (data) => {
+    expect(parseFindResultMessage(data)).toBeNull();
+  });
+});
+
+describe('parseKeyMessage', () => {
+  it('should accept a key press and drop an over-long selection', () => {
+    expect(parseKeyMessage({ channel: KEY_MESSAGE_CHANNEL, key: 'find', selectedText: 'a' })).toEqual({ key: 'find', selectedText: 'a' });
+    expect(parseKeyMessage({ channel: KEY_MESSAGE_CHANNEL, key: 'escape', selectedText: 'a'.repeat(1001) })).toEqual({ key: 'escape', selectedText: '' });
+  });
+
+  it.each([
+    null,
+    { channel: 'other', key: 'find', selectedText: '' },
+    { channel: KEY_MESSAGE_CHANNEL, key: 'p', selectedText: '' },
+    { channel: KEY_MESSAGE_CHANNEL, key: 'find' }
+  ])('should reject %j', (data) => {
+    expect(parseKeyMessage(data)).toBeNull();
+  });
+});
+
 describe('parseSizeMessage', () => {
   it('should accept a well-formed report and round sizes up', () => {
     expect(parseSizeMessage({ channel: SIZE_MESSAGE_CHANNEL, height: 120.2, width: 300 })).toEqual({ height: 121, width: 300 });
@@ -124,7 +173,7 @@ describe('parseSizeMessage', () => {
 
 describe('buildIsolatedFrameScript', () => {
   it('should escape < in the embedded configuration so an id cannot close the script element', () => {
-    const source = buildIsolatedFrameScript({ scrollTargetId: '</script><b>', widthContentKeyword: null });
+    const source = buildIsolatedFrameScript({ isMacOS: false, scrollTargetId: '</script><b>', widthContentKeyword: null });
 
     expect(source).not.toContain('</script>');
     expect(source).toContain('\\u003c/script>');
@@ -134,7 +183,7 @@ describe('buildIsolatedFrameScript', () => {
     const doc = document.implementation.createHTMLDocument('frame');
     setHeight(doc, 250.4, 640);
 
-    const harness = runFrameScript({ config: { scrollTargetId: '', widthContentKeyword: null }, doc });
+    const harness = runFrameScript({ config: { isMacOS: false, scrollTargetId: '', widthContentKeyword: null }, doc });
 
     expect(harness.parent.postMessage).toHaveBeenCalledWith({ channel: SIZE_MESSAGE_CHANNEL, height: 251, width: 640 }, '*');
     expect(harness.observed).toEqual([doc.documentElement, doc.body]);
@@ -143,7 +192,7 @@ describe('buildIsolatedFrameScript', () => {
   it('should not repeat an unchanged report, and send a changed one', () => {
     const doc = document.implementation.createHTMLDocument('frame');
     setHeight(doc, 100, 200);
-    const harness = runFrameScript({ config: { scrollTargetId: '', widthContentKeyword: null }, doc });
+    const harness = runFrameScript({ config: { isMacOS: false, scrollTargetId: '', widthContentKeyword: null }, doc });
     harness.parent.postMessage.mockClear();
 
     harness.resizeCallbacks[0]?.();
@@ -158,7 +207,7 @@ describe('buildIsolatedFrameScript', () => {
     const doc = document.implementation.createHTMLDocument('frame');
     doc.body.remove();
 
-    const harness = runFrameScript({ config: { scrollTargetId: '', widthContentKeyword: null }, doc, hasResizeObserver: false });
+    const harness = runFrameScript({ config: { isMacOS: false, scrollTargetId: '', widthContentKeyword: null }, doc, hasResizeObserver: false });
 
     expect(harness.parent.postMessage).not.toHaveBeenCalled();
   });
@@ -166,7 +215,7 @@ describe('buildIsolatedFrameScript', () => {
   it('should wait for DOMContentLoaded while the document is still loading', () => {
     const doc = document.implementation.createHTMLDocument('frame');
     Object.defineProperty(doc, 'readyState', { configurable: true, value: 'loading' });
-    const harness = runFrameScript({ config: { scrollTargetId: '', widthContentKeyword: 'max-content' }, doc });
+    const harness = runFrameScript({ config: { isMacOS: false, scrollTargetId: '', widthContentKeyword: 'max-content' }, doc });
 
     expect(doc.querySelectorAll(':scope style')).toHaveLength(0);
 
@@ -177,7 +226,7 @@ describe('buildIsolatedFrameScript', () => {
   });
 
   it('should apply the content-width keyword, update it from the parent and remove it', () => {
-    const harness = runFrameScript({ config: { scrollTargetId: '', widthContentKeyword: 'max-content' } });
+    const harness = runFrameScript({ config: { isMacOS: false, scrollTargetId: '', widthContentKeyword: 'max-content' } });
     function styles(): NodeListOf<HTMLStyleElement> {
       return harness.doc.querySelectorAll('style');
     }
@@ -196,7 +245,7 @@ describe('buildIsolatedFrameScript', () => {
   });
 
   it('should ignore messages that are not the parent\'s config', () => {
-    const harness = runFrameScript({ config: { scrollTargetId: '', widthContentKeyword: null } });
+    const harness = runFrameScript({ config: { isMacOS: false, scrollTargetId: '', widthContentKeyword: null } });
 
     harness.fire('message', { data: { channel: CONFIG_MESSAGE_CHANNEL, widthContentKeyword: 'max-content' }, source: {} });
     harness.fire('message', { data: { channel: 'other', widthContentKeyword: 'max-content' }, source: harness.parent });
@@ -206,7 +255,7 @@ describe('buildIsolatedFrameScript', () => {
   });
 
   it('should open clicked links in a new window', () => {
-    const harness = runFrameScript({ config: { scrollTargetId: '', widthContentKeyword: null } });
+    const harness = runFrameScript({ config: { isMacOS: false, scrollTargetId: '', widthContentKeyword: null } });
     const anchor = harness.doc.body.createEl('a', { href: 'https://example.com' });
     const inner = anchor.createSpan();
     const outside = harness.doc.body.createDiv();
@@ -230,7 +279,7 @@ describe('buildIsolatedFrameScript', () => {
     vi.spyOn(header, 'getBoundingClientRect').mockReturnValue(castTo<DOMRect>({ bottom: 180 }));
     Object.defineProperty(doc, 'elementsFromPoint', { configurable: true, value: (): Element[] => [target, plain, header, doc.body] });
 
-    const harness = runFrameScript({ config: { scrollTargetId: 'section', widthContentKeyword: null }, doc });
+    const harness = runFrameScript({ config: { isMacOS: false, scrollTargetId: 'section', widthContentKeyword: null }, doc });
     harness.fire('load');
 
     expect(scrollBy).toHaveBeenNthCalledWith(1, { behavior: 'instant', left: 10, top: 200 });
@@ -244,12 +293,58 @@ describe('buildIsolatedFrameScript', () => {
     Object.defineProperty(doc.documentElement, 'scrollBy', { configurable: true, value: scrollBy });
     Object.defineProperty(doc, 'scrollingElement', { configurable: true, value: null });
 
-    runFrameScript({ config: { scrollTargetId: 'section', widthContentKeyword: null }, doc }).fire('load');
+    runFrameScript({ config: { isMacOS: false, scrollTargetId: 'section', widthContentKeyword: null }, doc }).fire('load');
     expect(scrollBy).toHaveBeenCalledTimes(1);
 
     scrollBy.mockClear();
-    runFrameScript({ config: { scrollTargetId: 'missing', widthContentKeyword: null }, doc }).fire('load');
-    runFrameScript({ config: { scrollTargetId: '', widthContentKeyword: null }, doc }).fire('load');
+    runFrameScript({ config: { isMacOS: false, scrollTargetId: 'missing', widthContentKeyword: null }, doc }).fire('load');
+    runFrameScript({ config: { isMacOS: false, scrollTargetId: '', widthContentKeyword: null }, doc }).fire('load');
     expect(scrollBy).not.toHaveBeenCalled();
+  });
+
+  it('should search the page for the parent, move between the matches and clear them', () => {
+    const harness = runFrameScript({ config: { isMacOS: false, scrollTargetId: '', widthContentKeyword: null } });
+    Object.defineProperty(harness.doc.body.createEl('p', { text: 'one two One' }), 'scrollIntoView', { value: vi.fn() });
+    function send(action: unknown): unknown {
+      harness.parent.postMessage.mockClear();
+      harness.fire('message', { data: { action, channel: FIND_MESSAGE_CHANNEL, searchId: 7 }, source: harness.parent });
+      return harness.parent.postMessage.mock.calls[0]?.[0];
+    }
+
+    const base = { channel: FIND_RESULT_MESSAGE_CHANNEL, searchId: 7 };
+    expect(send({ pattern: 'one', preferredIndex: 0, type: 'find' })).toEqual({ ...base, count: 2, currentIndex: 0 });
+    expect(send({ direction: 1, type: 'navigate' })).toEqual({ ...base, count: 2, currentIndex: 1 });
+    expect(send({ type: 'clear' })).toEqual({ ...base, count: 0, currentIndex: -1 });
+  });
+
+  it.each([
+    { init: { ctrlKey: true, key: 'F' }, isMacOS: false, key: 'find' },
+    { init: { key: 'f', metaKey: true }, isMacOS: true, key: 'find' },
+    { init: { ctrlKey: true, key: 'f' }, isMacOS: true, key: null },
+    { init: { altKey: true, ctrlKey: true, key: 'f' }, isMacOS: false, key: null },
+    { init: { ctrlKey: true, key: 'f', shiftKey: true }, isMacOS: false, key: null },
+    { init: { ctrlKey: true, key: 'g' }, isMacOS: false, key: null },
+    { init: { key: 'Escape' }, isMacOS: false, key: 'escape' }
+  ])('should report the key press %j', ({ init, isMacOS, key }) => {
+    const harness = runFrameScript({ config: { isMacOS, scrollTargetId: '', widthContentKeyword: null } });
+    harness.parent.postMessage.mockClear();
+
+    const $event = new KeyboardEvent('keydown', { cancelable: true, ...init });
+    harness.doc.dispatchEvent($event);
+
+    expect(harness.parent.postMessage.mock.calls.map(([message]) => message as unknown)).toEqual(
+      key === null ? [] : [{ channel: KEY_MESSAGE_CHANNEL, key, selectedText: '' }]
+    );
+    expect($event.defaultPrevented).toBe(key === 'find');
+  });
+
+  it('should send the selected text with the find key', () => {
+    const doc = document.implementation.createHTMLDocument('frame');
+    vi.spyOn(doc, 'getSelection').mockReturnValue(castTo<Selection>({ toString: () => 'selected' }));
+    const harness = runFrameScript({ config: { isMacOS: false, scrollTargetId: '', widthContentKeyword: null }, doc });
+
+    doc.dispatchEvent(new KeyboardEvent('keydown', { ctrlKey: true, key: 'f' }));
+
+    expect(harness.parent.postMessage).toHaveBeenLastCalledWith({ channel: KEY_MESSAGE_CHANNEL, key: 'find', selectedText: 'selected' }, '*');
   });
 });

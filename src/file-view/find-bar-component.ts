@@ -23,7 +23,7 @@
  * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  * Changed from the original: the matches are painted with the CSS Custom Highlight API in the framed document
- * (`find-in-document.ts`) instead of wrapping text in `<mark>` elements, and the bar says when the document cannot be
+ * (`embed/find-in-document.ts`) instead of wrapping text in `<mark>` elements, and the bar says when the document cannot be
  * searched at all.
  */
 
@@ -33,11 +33,12 @@ import {
   setIcon
 } from 'obsidian';
 
-import {
-  clearFindMatches,
-  findTextRanges,
-  paintFindMatches
-} from './find-in-document.ts';
+import type {
+  FindDirection,
+  FindRequest,
+  FindResult,
+  FindSession
+} from '../embed/find-in-document.ts';
 
 /**
  * The class of the find bar's root element.
@@ -48,20 +49,21 @@ const HIDDEN_CLASS = 'embed-html-find-bar-hidden';
 const FIND_DEBOUNCE_IN_MILLISECONDS = 200;
 
 /**
- * The document the find bar searches.
+ * The page the find bar searches.
  */
 export interface FindTarget {
   /**
-   * Returns the document to search.
+   * Searches the page.
    *
-   * @returns The document, or `null` when it cannot be reached.
+   * @param request - What to search for, and where to report it.
+   * @returns The search, or `null` when there is no page to search.
    */
-  readonly getDocument: () => Document | null;
+  readonly find: (request: FindRequest) => FindSession | null;
 
   /**
-   * Returns what the bar should say when the document is out of reach on purpose.
+   * Returns what the bar should say when there is no page to search on purpose.
    *
-   * @returns The text, or `null` when the document is not out of reach on purpose.
+   * @returns The text, or `null` when the page is only not loaded yet.
    */
   readonly getUnavailableText: () => null | string;
 }
@@ -81,13 +83,13 @@ export class FindBarComponent extends ComponentEx {
    */
   public readonly el: HTMLElement;
 
+  private count = 0;
   private readonly countEl: HTMLElement;
   private currentIndex = -1;
   private readonly findTarget: FindTarget;
   private readonly inputEl: HTMLInputElement;
   private isBarOpen = false;
   private isRunPending = false;
-  private ranges: Range[] = [];
   private readonly runDebounced = debounce(
     () => {
       this.run();
@@ -96,7 +98,7 @@ export class FindBarComponent extends ComponentEx {
     true
   );
 
-  private searchedDocument: Document | null = null;
+  private session: FindSession | null = null;
 
   public constructor(params: FindBarComponentConstructorParams) {
     super();
@@ -145,7 +147,7 @@ export class FindBarComponent extends ComponentEx {
     this.isBarOpen = false;
     this.runDebounced.cancel();
     this.clearPainted();
-    this.ranges = [];
+    this.count = 0;
     this.currentIndex = -1;
     this.el.addClass(HIDDEN_CLASS);
   }
@@ -182,12 +184,8 @@ export class FindBarComponent extends ComponentEx {
    *
    * @param direction - `1` for the next match, `-1` for the previous one.
    */
-  public navigate(direction: -1 | 1): void {
-    const doc = this.searchedDocument;
-    if (!doc || this.ranges.length === 0) {
-      return;
-    }
-    this.setCurrent(doc, (this.currentIndex + direction + this.ranges.length) % this.ranges.length);
+  public navigate(direction: FindDirection): void {
+    this.session?.navigate(direction);
   }
 
   public override onload(): void {
@@ -246,12 +244,8 @@ export class FindBarComponent extends ComponentEx {
   }
 
   private clearPainted(): void {
-    if (!this.searchedDocument) {
-      return;
-    }
-
-    clearFindMatches(this.searchedDocument);
-    this.searchedDocument = null;
+    this.session?.clear();
+    this.session = null;
   }
 
   private createButton(icon: string, label: string, onClick: () => void): void {
@@ -282,7 +276,7 @@ export class FindBarComponent extends ComponentEx {
   private run(preferredIndex = 0): void {
     this.isRunPending = false;
     this.clearPainted();
-    this.ranges = [];
+    this.count = 0;
     this.currentIndex = -1;
     this.el.toggleClass('is-unavailable', false);
 
@@ -291,26 +285,33 @@ export class FindBarComponent extends ComponentEx {
       return;
     }
 
-    const doc = this.findTarget.getDocument();
-    if (!doc) {
-      const unavailableText = this.findTarget.getUnavailableText();
-      if (unavailableText === null) {
-        this.updateCount();
-      } else {
-        this.el.toggleClass('is-unavailable', true);
-        this.countEl.setText(unavailableText);
-      }
+    // An isolated page answers later. Until then the count is blank, and a rerun in between keeps the same match.
+    this.currentIndex = preferredIndex;
+    this.countEl.setText('');
+    const session = this.findTarget.find({
+      onResult: (result) => {
+        this.showResult(result);
+      },
+      preferredIndex,
+      query: this.inputEl.value
+    });
+    this.session = session;
+    if (session) {
       return;
     }
 
-    this.searchedDocument = doc;
-    this.ranges = findTextRanges(doc, this.inputEl.value);
-    this.setCurrent(doc, this.ranges.length === 0 ? -1 : Math.min(Math.max(preferredIndex, 0), this.ranges.length - 1));
+    const unavailableText = this.findTarget.getUnavailableText();
+    if (unavailableText === null) {
+      this.updateCount();
+    } else {
+      this.el.toggleClass('is-unavailable', true);
+      this.countEl.setText(unavailableText);
+    }
   }
 
-  private setCurrent(doc: Document, index: number): void {
-    this.currentIndex = index;
-    paintFindMatches(doc, this.ranges, index);
+  private showResult(result: FindResult): void {
+    this.count = result.count;
+    this.currentIndex = result.currentIndex;
     this.updateCount();
   }
 
@@ -320,6 +321,6 @@ export class FindBarComponent extends ComponentEx {
       this.countEl.setText('');
       return;
     }
-    this.countEl.setText(this.ranges.length === 0 ? '0 / 0' : `${String(this.currentIndex + 1)} / ${String(this.ranges.length)}`);
+    this.countEl.setText(this.count === 0 ? '0 / 0' : `${String(this.currentIndex + 1)} / ${String(this.count)}`);
   }
 }

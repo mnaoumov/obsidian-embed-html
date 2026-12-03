@@ -32,9 +32,9 @@ import type { FindTarget } from './find-bar-component.ts';
 
 interface EmbedStub extends Component {
   // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- Tests reassign this member to configure the fixture.
-  getFrameDocument: ReturnType<typeof vi.fn>;
+  find: ReturnType<typeof vi.fn>;
   // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- Tests reassign this member to configure the fixture.
-  isFrameIsolated: ReturnType<typeof vi.fn>;
+  getFrameDocument: ReturnType<typeof vi.fn>;
   // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- Tests reassign this member to configure the fixture.
   loadFileAsync: ReturnType<typeof vi.fn>;
   // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- Tests reassign this member to configure the fixture.
@@ -50,7 +50,7 @@ vi.mock('../embed/html-embed-component.ts', () => ({
   HtmlEmbedComponent: vi.fn(function (): Component {
     const component = castTo<EmbedStub>(new Component());
     component.getFrameDocument = vi.fn().mockReturnValue(null);
-    component.isFrameIsolated = vi.fn().mockReturnValue(false);
+    component.find = vi.fn().mockReturnValue(null);
     component.loadFileAsync = vi.fn(noopAsync);
     component.setSubpath = vi.fn();
     return component;
@@ -403,16 +403,17 @@ describe('HtmlFileView', () => {
       const view = new HtmlFileView(leaf, pluginSettingsComponent);
       const findTarget = castTo<FindBarWithTarget>(view.findBarComponent).findTarget;
 
-      expect(findTarget.getDocument()).toBeNull();
+      const findRequest = { onResult: noop, preferredIndex: 0, query: 'x' };
+      expect(findTarget.find(findRequest)).toBeNull();
       expect(findTarget.getUnavailableText()).toBeNull();
 
       await view.onLoadFile(strictProxy<TFile>({}));
-      const frameDoc = document.implementation.createHTMLDocument();
-      embedInstance().getFrameDocument.mockReturnValue(frameDoc);
-      embedInstance().isFrameIsolated.mockReturnValue(true);
+      const session = { clear: noop, navigate: noop };
+      embedInstance().find.mockReturnValue(session);
 
-      expect(findTarget.getDocument()).toBe(frameDoc);
-      expect(findTarget.getUnavailableText()).toBe('Not available while HTML files are isolated');
+      expect(findTarget.find(findRequest)).toBe(session);
+      expect(embedInstance().find).toHaveBeenCalledExactlyOnceWith(findRequest);
+      expect(findTarget.getUnavailableText()).toBeNull();
     });
 
     it('should say find is unavailable in source mode, and search again once the source replaces the page', async () => {
@@ -426,7 +427,7 @@ describe('HtmlFileView', () => {
       await view.toggleSourceModeAsync();
 
       const findTarget = castTo<FindBarWithTarget>(view.findBarComponent).findTarget;
-      expect(findTarget.getDocument()).toBeNull();
+      expect(findTarget.find({ onResult: noop, preferredIndex: 0, query: 'x' })).toBeNull();
       expect(findTarget.getUnavailableText()).toBe('Not available in source view');
       expect(rerunSpy).toHaveBeenCalledOnce();
     });
@@ -485,6 +486,34 @@ describe('HtmlFileView', () => {
       expect($event.defaultPrevented).toBe(true);
     });
 
+    it('should act on the keys an isolated frame reports', async () => {
+      const view = await loadViewAsync();
+      const openSpy = vi.spyOn(view.findBarComponent, 'open');
+      const params = vi.mocked(HtmlEmbedComponent).mock.calls[0]?.[0];
+
+      params?.onFrameKey?.({ key: 'find', selectedText: 'selected' });
+      expect(openSpy).toHaveBeenLastCalledWith('selected');
+      params?.onFrameKey?.({ key: 'find', selectedText: 'one\ntwo' });
+      expect(openSpy).toHaveBeenLastCalledWith('');
+
+      params?.onFrameKey?.({ key: 'escape', selectedText: '' });
+      expect(view.findBarComponent.isOpen()).toBe(false);
+    });
+
+    it('should search again and drop the key listener when an isolated frame loads', async () => {
+      const view = await loadViewAsync();
+      const openFindSpy = vi.spyOn(view, 'openFind');
+      const rerunSpy = vi.spyOn(view.findBarComponent, 'rerun');
+      const frameDoc = document.implementation.createHTMLDocument();
+      frameLoad(frameDoc);
+
+      frameLoad(null);
+
+      expect(rerunSpy).toHaveBeenCalledTimes(2);
+      pressKey(frameDoc, { ctrlKey: true, key: 'f' });
+      expect(openFindSpy).not.toHaveBeenCalled();
+    });
+
     it('should move the key listener to the new document after a reload, and drop it on unload', async () => {
       const view = await loadViewAsync();
       const openFindSpy = vi.spyOn(view, 'openFind');
@@ -531,7 +560,7 @@ function encode(text: string): ArrayBuffer {
   return new TextEncoder().encode(text).slice().buffer;
 }
 
-function frameLoad(doc: Document): void {
+function frameLoad(doc: Document | null): void {
   const params = vi.mocked(HtmlEmbedComponent).mock.calls[0]?.[0];
   params?.onFrameLoad?.(doc);
 }
