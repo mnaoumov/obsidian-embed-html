@@ -1,5 +1,31 @@
 # CHANGELOG
 
+## 2.8.0
+
+This release has 6 new features, 3 fixes and 4 documentation changes. 3 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### New
+
+- **file-view:** find text in an isolated HTML file
+- **isolation:** load vault images, scripts and fonts in isolated HTML files
+- **file-view:** switch an HTML file between page and source, as Any Viewer does
+- **file-view:** find text in an open HTML file, as Any Viewer does
+- **embed:** re-render an embed or file view when its file changes, as BetterHTMLReader does
+- **embed:** sandbox untrusted vault HTML, as HTML Widget Embed and BetterHTMLReader do
+
+### Fixed
+
+- **file-view:** start the find bar's query text after the search icon
+- **embed:** stop an isolated page reading vault files through a stylesheet link
+- **file-view:** render an opened HTML file once, not twice
+
+### Documentation
+
+- **demo-vault:** demonstrate isolating HTML files
+- **readme:** add the missing comma to the Debugging section
+- refresh the See also table with three new HTML embed plugins
+- say the Open demo vault command is desktop-only
+
 ## 2.7.1
 
 This release has 1 fix and 5 documentation changes. 7 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
