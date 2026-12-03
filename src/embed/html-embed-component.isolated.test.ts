@@ -40,6 +40,7 @@ interface HarnessParams {
   readonly html?: string;
   readonly isIsolated?: boolean;
   readonly subpath?: string;
+  readonly vaultFiles?: Record<string, string>;
 }
 
 interface WindowWithApp {
@@ -50,14 +51,16 @@ interface WindowWithApp {
 const DEFAULT_HTML = '<html><head></head><body><div id="keep">Keep</div><p id="drop">Drop</p></body></html>';
 
 async function createHarness(params: HarnessParams = {}): Promise<Harness> {
+  const vaultFiles = params.vaultFiles ?? {};
   const app = strictProxy<App>({
     isDarkMode: vi.fn().mockReturnValue(false),
     vault: strictProxy<App['vault']>({
       adapter: strictProxy<App['vault']['adapter']>({}),
+      getFileByPath: (path: string) => Object.hasOwn(vaultFiles, path) ? strictProxy<TFile>({ extension: path.split('.').at(-1) ?? '', path }) : null,
       getResourcePath: vi.fn().mockReturnValue('app://vault/file.html'),
       // A plain EventRef so the real Component.unload cleanup can call `ref.e?.offref(ref)`.
       on: vi.fn().mockReturnValue(castTo<EventRef>({})),
-      readBinary: vi.fn().mockResolvedValue(new TextEncoder().encode(params.html ?? DEFAULT_HTML).buffer)
+      readBinary: (file: TFile) => Promise.resolve(new TextEncoder().encode(vaultFiles[file.path] ?? params.html ?? DEFAULT_HTML).buffer)
     }),
     workspace: strictProxy<App['workspace']>({
       on: vi.fn().mockReturnValue(castTo<EventRef>({}))
@@ -114,6 +117,19 @@ describe('HtmlEmbedComponent isolated mode', () => {
     expect(sandbox).not.toContain('allow-same-origin');
     const scripts = [...parsed.querySelectorAll('script:not([src])')].map((el) => el.textContent);
     expect(scripts.some((text) => text.includes(SIZE_MESSAGE_CHANNEL))).toBe(true);
+
+    component.unload();
+  });
+
+  it('should inline a vault stylesheet and refuse a note linked as one', async () => {
+    const { component, parsed } = await createHarness({
+      html: '<html><head><link rel="stylesheet" href="main.css"><link rel="stylesheet" href="note.md"></head><body></body></html>',
+      vaultFiles: { 'main.css': 'h1 { color: red; }', 'note.md': 'secret' }
+    });
+
+    expect(parsed.querySelector('style[data-embed-html-inlined-from]')?.textContent).toBe('h1 { color: red; }');
+    expect(parsed.querySelector('link')?.getAttribute('href')).toBe('note.md');
+    expect(parsed.documentElement.outerHTML).not.toContain('secret');
 
     component.unload();
   });

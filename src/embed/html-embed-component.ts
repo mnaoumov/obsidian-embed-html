@@ -29,6 +29,7 @@ import {
 } from '../sizing/embed-size.ts';
 import { getContentKeyword } from '../sizing/size-spec.ts';
 import { inlineDocumentStylesheetsAsync } from '../stylesheets/document-stylesheet-inliner.ts';
+import { readIsolatedStylesheetTextAsync } from '../stylesheets/isolated-stylesheet-reader.ts';
 import { readStylesheetTextAsync } from '../stylesheets/stylesheet-reader.ts';
 import { buildFileUrl } from './file-url.ts';
 import {
@@ -49,6 +50,7 @@ import {
 import { inlineIsolatedResourcesAsync } from './isolated-resources.ts';
 import { addOpenInExternalBrowserButton } from './open-in-external-browser-button.ts';
 import { measureStickyOverlap } from './sticky-overlap.ts';
+import { VaultResourceResolver } from './vault-resource-resolver.ts';
 
 const WIDTH_ATTRIBUTE = 'width';
 const HEIGHT_ATTRIBUTE = 'height';
@@ -226,14 +228,15 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
       }
     });
 
-    // Stylesheets cannot stay external — Obsidian's CSP follows the embed into the iframe and blocks them.
-    // The URLs read are recorded so a change to one of those files re-renders the embed too.
-    const stylesheetUrls = new Set<string>();
-    await this.inlineStylesheetsAsync(parsedDoc, resourceUrl, stylesheetUrls);
-
     // Read once per render, so a settings switch reaches the embeds rendered after it and never turns a
     // live frame half-isolated.
     const isIsolated = this.pluginSettingsComponent.settings.shouldIsolateHtmlFiles;
+
+    // Stylesheets cannot stay external — Obsidian's CSP follows the embed into the iframe and blocks them.
+    // The URLs read are recorded so a change to one of those files re-renders the embed too.
+    const stylesheetUrls = new Set<string>();
+    await this.inlineStylesheetsAsync(parsedDoc, resourceUrl, stylesheetUrls, isIsolated);
+
     if (isIsolated) {
       await inlineIsolatedResourcesAsync({
         app: this.app,
@@ -571,17 +574,24 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
   /**
    * Inlines the stylesheets of a document that is about to become, or already is, the embed's iframe content.
    *
-   * Failures are absorbed by the reader ({@link readStylesheetTextAsync}) — an unreachable stylesheet leaves
+   * Failures are absorbed by the reader ({@link readStylesheetTextAsync}, or {@link readIsolatedStylesheetTextAsync} for an isolated page) — an unreachable stylesheet leaves
    * the document as it was rather than failing the whole render.
    */
-  private async inlineStylesheetsAsync(doc: Document, baseUrl: string, stylesheetUrls: Set<string> = this.stylesheetUrls): Promise<void> {
+  private async inlineStylesheetsAsync(doc: Document, baseUrl: string, stylesheetUrls: Set<string> = this.stylesheetUrls, isIsolated = false): Promise<void> {
+    const resolver = isIsolated ? new VaultResourceResolver(this.app, this.file) : null;
     await inlineDocumentStylesheetsAsync({
       baseUrl,
       doc,
       readTextAsync: async (url) => {
         // Every stylesheet read, `@import`s included, is one whose change should re-render the embed.
         stylesheetUrls.add(normalizeResourceUrl(url));
-        return readStylesheetTextAsync(url);
+        return resolver
+          ? readIsolatedStylesheetTextAsync({
+            readBinaryAsync: async (file) => this.app.vault.readBinary(file),
+            resolver,
+            url
+          })
+          : readStylesheetTextAsync(url);
       }
     });
   }

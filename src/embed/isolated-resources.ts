@@ -23,6 +23,7 @@ import { getMandatoryNamedGroup } from '@mnaoumov/typescript-lib/reg-exp';
 import { arrayBufferToBase64 } from 'obsidian';
 
 import { replaceCssUrlsAsync } from '../stylesheets/css-inliner.ts';
+import { VaultResourceResolver } from './vault-resource-resolver.ts';
 
 interface InlineIsolatedResourcesAsyncParams {
   readonly app: App;
@@ -100,22 +101,14 @@ class IsolatedResourceInliner {
   private readonly dataUrls = new Map<string, null | string>();
   private readonly doc: Document;
   private remainingSizeInBytes = MAX_TOTAL_SIZE_IN_BYTES;
-  private readonly resourceUrl: string;
-  private readonly rootPath: null | string;
+  private readonly resolver: VaultResourceResolver;
 
   public constructor(private readonly params: InlineIsolatedResourcesAsyncParams) {
     this.doc = params.doc;
-    this.resourceUrl = params.app.vault.getResourcePath(params.file);
-    const resourcePath = decodePath(new URL(this.resourceUrl).pathname);
-    // What precedes the vault-relative path in the file's own URL is the vault's folder.
-    this.rootPath = resourcePath?.endsWith(`/${params.file.path}`) ? resourcePath.slice(0, -params.file.path.length) : null;
+    this.resolver = new VaultResourceResolver(params.app, params.file);
   }
 
   public async inlineAsync(): Promise<void> {
-    if (this.rootPath === null) {
-      return;
-    }
-
     for (const attribute of RESOURCE_ATTRIBUTES) {
       for (const el of this.doc.querySelectorAll(attribute.selector)) {
         await rewriteAttributeAsync(el, attribute.name, async (value) => this.toDataUrlAsync(value, attribute.mimeTypes));
@@ -165,26 +158,18 @@ class IsolatedResourceInliner {
     return dataUrl;
   }
 
-  private resolveFile(url: URL): null | TFile {
-    const path = decodePath(url.pathname);
-    const baseUrl = new URL(this.resourceUrl);
-    return path === null || this.rootPath === null || url.protocol !== baseUrl.protocol || url.host !== baseUrl.host || !path.startsWith(this.rootPath) ? null : this.params.app.vault.getFileByPath(path.slice(this.rootPath.length));
-  }
-
   private async toDataUrlAsync(reference: string, mimeTypes: MimeTypes): Promise<null | string> {
     // An empty reference and a bare fragment name the document itself, not a resource.
     if (reference.trim() === '' || reference.startsWith('#')) {
       return null;
     }
 
-    let url: URL;
-    try {
-      url = new URL(reference, this.resourceUrl);
-    } catch {
+    const url = this.resolver.resolveUrl(reference);
+    if (!url) {
       return null;
     }
 
-    const file = this.resolveFile(url);
+    const file = this.resolver.resolveFile(url);
     const mimeType = mimeTypes.get(file?.extension.toLowerCase() ?? '');
     if (!file || mimeType === undefined || file.stat.size > Math.min(MAX_FILE_SIZE_IN_BYTES, this.remainingSizeInBytes)) {
       return null;
@@ -209,14 +194,6 @@ class IsolatedResourceInliner {
  */
 export async function inlineIsolatedResourcesAsync(params: InlineIsolatedResourcesAsyncParams): Promise<void> {
   await new IsolatedResourceInliner(params).inlineAsync();
-}
-
-function decodePath(path: string): null | string {
-  try {
-    return decodeURIComponent(path);
-  } catch {
-    return null;
-  }
 }
 
 async function rewriteAttributeAsync(el: Element, name: string, rewriteAsync: (value: string) => Promise<null | string>): Promise<void> {
