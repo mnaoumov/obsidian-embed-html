@@ -7,12 +7,21 @@ import {
   App,
   debounce,
   FileSystemAdapter,
+  Platform,
   TAbstractFile,
   TFile
 } from 'obsidian';
 
 import type { PluginSettingsComponent } from '../settings/plugin-settings-component.ts';
 import type { ContentKeyword } from '../sizing/size-spec.ts';
+import type {
+  FindRequest,
+  FindSession
+} from './find-in-document.ts';
+import type {
+  IsolatedFrameKey,
+  IsolatedFrameSize
+} from './isolated-frame.ts';
 
 import {
   resolveEmbedDecoration,
@@ -22,11 +31,19 @@ import { getContentKeyword } from '../sizing/size-spec.ts';
 import { inlineDocumentStylesheetsAsync } from '../stylesheets/document-stylesheet-inliner.ts';
 import { readStylesheetTextAsync } from '../stylesheets/stylesheet-reader.ts';
 import { buildFileUrl } from './file-url.ts';
+import {
+  buildFindPattern,
+  ensureFindHighlightStyle,
+  findInDocument
+} from './find-in-document.ts';
 import { decodeHtmlBytes } from './html-decoding.ts';
 import {
   buildConfigMessage,
+  buildFindMessage,
   buildIsolatedFrameScript,
   ISOLATED_SANDBOX_TOKENS,
+  parseFindResultMessage,
+  parseKeyMessage,
   parseSizeMessage
 } from './isolated-frame.ts';
 import { inlineIsolatedResourcesAsync } from './isolated-resources.ts';
@@ -55,10 +72,14 @@ interface HtmlEmbedComponentConstructorParams {
   readonly containerEl: HTMLElement;
   readonly file: TFile;
   /**
-   * Called each time a new frame has loaded, after the embed has set it up. Not called for an isolated frame, whose
-   * document the parent cannot reach.
+   * Called when a key the parent acts on is pressed inside an isolated frame, whose keyboard the parent never sees.
    */
-  readonly onFrameLoad?: (doc: Document) => void;
+  readonly onFrameKey?: (key: IsolatedFrameKey) => void;
+  /**
+   * Called each time a new frame has loaded, after the embed has set it up. The document is `null` for an isolated
+   * frame, whose document the parent cannot reach.
+   */
+  readonly onFrameLoad?: (doc: Document | null) => void;
   readonly pluginSettingsComponent: PluginSettingsComponent;
   readonly subpath: string;
 }
@@ -80,13 +101,16 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
   private readonly containerEl: HTMLElement;
   private contentWidthStyleEl: HTMLStyleElement | null = null;
   private readonly file: TFile;
+  private findRequest: FindRequest | null = null;
+  private findSearchId = 0;
   private heightContentKeyword: ContentKeyword | null = null;
   private iframeEl: HTMLIFrameElement | null = null;
   private isIsolated = false;
-  private isListeningForSizeMessages = false;
   private lastAppliedHeight: null | string = null;
   private lastAppliedWidth: null | string = null;
-  private readonly onFrameLoad: ((doc: Document) => void) | undefined;
+  private readonly messageWindows = new WeakSet<Window>();
+  private readonly onFrameKey: ((key: IsolatedFrameKey) => void) | undefined;
+  private readonly onFrameLoad: ((doc: Document | null) => void) | undefined;
   private readonly pluginSettingsComponent: PluginSettingsComponent;
   // Several `modify` events arrive for one save (a tool writing in chunks, an editor saving twice), and each
   // re-render reads and re-parses the whole file; only the last one of a burst is worth rendering.
@@ -114,6 +138,7 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
     this.file = params.file;
     this.subpath = params.subpath;
     this.pluginSettingsComponent = params.pluginSettingsComponent;
+    this.onFrameKey = params.onFrameKey;
     this.onFrameLoad = params.onFrameLoad;
 
     const mo = new MutationObserver(() => {
@@ -134,21 +159,45 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
   }
 
   /**
+   * Searches the current frame's page.
+   *
+   * @param request - What to search for, and where to report it.
+   * @returns The search, or `null` before the first frame loads.
+   */
+  public find(request: FindRequest): FindSession | null {
+    if (!this.isIsolated) {
+      const doc = this.getFrameDocument();
+      return doc ? findInDocument(doc, request) : null;
+    }
+
+    // The frame script searches its own document and answers with a message. The id tells its answer from a late one to
+    // an earlier search.
+    this.findSearchId++;
+    const searchId = this.findSearchId;
+    this.findRequest = request;
+    this.postToFrame(buildFindMessage(searchId, {
+      pattern: buildFindPattern(request.query),
+      preferredIndex: request.preferredIndex,
+      type: 'find'
+    }));
+    return {
+      clear: (): void => {
+        this.findRequest = null;
+        this.postToFrame(buildFindMessage(searchId, { type: 'clear' }));
+      },
+      navigate: (direction): void => {
+        this.postToFrame(buildFindMessage(searchId, { direction, type: 'navigate' }));
+      }
+    };
+  }
+
+  /**
    * Returns the live document of the current frame.
    *
    * @returns The document, or `null` before the first frame loads and while the frame is isolated.
    */
   public getFrameDocument(): Document | null {
     return this.isIsolated ? null : this.iframeEl?.contentDocument ?? null;
-  }
-
-  /**
-   * Whether the current frame is isolated, so its document is out of the parent's reach.
-   *
-   * @returns Whether the frame is isolated.
-   */
-  public isFrameIsolated(): boolean {
-    return this.isIsolated;
   }
 
   public loadFile(): void {
@@ -246,7 +295,10 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
       if (this.isIsolated) {
         // The frame script configured itself from its embedded copy; this re-sends the current spec in
         // case it changed between parsing and loading.
+        // A frame moved to a pop-out window reloads there and posts to that window.
+        this.listenForFrameMessages();
         this.postConfigToFrame();
+        this.onFrameLoad?.(null);
         return;
       }
       if (!iframeEl.contentDocument) {
@@ -299,17 +351,7 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
     });
   }
 
-  private applyReportedSize($event: MessageEvent): void {
-    // Only the embed's own frame may size it: every frame on the page posts to the same window. A frame
-    // that is gone has no `contentWindow`, and no posted message carries `undefined` as its source.
-    if (!this.isIsolated || $event.source !== this.iframeEl?.contentWindow) {
-      return;
-    }
-    const size = parseSizeMessage($event.data);
-    if (!size) {
-      return;
-    }
-
+  private applyReportedSize(size: IsolatedFrameSize): void {
     const props: Record<string, string> = {};
     const height = `${String(size.height)}px`;
     if (this.heightContentKeyword && height !== this.lastAppliedHeight) {
@@ -416,6 +458,31 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
     }
   }
 
+  private handleFrameMessage($event: MessageEvent): void {
+    // Only the embed's own frame may size it: every frame on the page posts to the same window. A frame
+    // that is gone has no `contentWindow`, and no posted message carries `undefined` as its source.
+    if (!this.isIsolated || $event.source !== this.iframeEl?.contentWindow) {
+      return;
+    }
+
+    const size = parseSizeMessage($event.data);
+    if (size) {
+      this.applyReportedSize(size);
+    }
+
+    const findResult = parseFindResultMessage($event.data);
+    if (findResult?.searchId === this.findSearchId) {
+      this.findRequest?.onResult(findResult);
+    }
+
+    // The page is untrusted and could claim a key press, which takes the focus, so one only counts while the page has
+    // the keyboard.
+    const key = parseKeyMessage($event.data);
+    if (key && this.containerEl.doc.activeElement === this.iframeEl) {
+      this.onFrameKey?.(key);
+    }
+  }
+
   private initIframe(iframeDoc: HTMLDocument): void {
     this.registerDomEvent(iframeDoc, 'click', ($event) => {
       const iframeWin = iframeDoc.defaultView;
@@ -519,14 +586,15 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
     });
   }
 
-  private listenForSizeMessages(): void {
-    if (this.isListeningForSizeMessages) {
+  private listenForFrameMessages(): void {
+    // The frame posts to its parent, which is the window the container lives in: a pop-out window has its own.
+    const win = this.containerEl.win;
+    if (this.messageWindows.has(win)) {
       return;
     }
-    this.isListeningForSizeMessages = true;
-    // The frame posts to its parent, which is the window the container lives in: a pop-out window has its own.
-    this.registerDomEvent(this.containerEl.win, 'message', ($event) => {
-      this.applyReportedSize($event);
+    this.messageWindows.add(win);
+    this.registerDomEvent(win, 'message', ($event) => {
+      this.handleFrameMessage($event);
     });
   }
 
@@ -610,9 +678,13 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
   }
 
   private postConfigToFrame(): void {
-    // The frame has an opaque origin, which no target origin but `*` can name. The message carries only the
-    // content-width keyword, which is no secret.
-    this.iframeEl?.contentWindow?.postMessage(buildConfigMessage(this.widthContentKeyword), '*');
+    this.postToFrame(buildConfigMessage(this.widthContentKeyword));
+  }
+
+  private postToFrame(message: Record<string, unknown>): void {
+    // The frame has an opaque origin, which no target origin but `*` can name. A message carries only the
+    // content-width keyword or what the reader searches this page for, neither of which is a secret from the page.
+    this.iframeEl?.contentWindow?.postMessage(message, '*');
   }
 
   /**
@@ -622,7 +694,7 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
    * itself; the frame script takes over the scroll target, sizing and link handling.
    */
   private prepareIsolatedDocument(parsedDoc: Document): void {
-    this.listenForSizeMessages();
+    this.listenForFrameMessages();
 
     const options = this.parseOptions();
     if (options.id && options.mode === 'extract') {
@@ -641,8 +713,10 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
       widthAttribute: this.containerEl.getAttr(WIDTH_ATTRIBUTE)
     });
 
+    ensureFindHighlightStyle(parsedDoc);
     parsedDoc.head.createEl('script', {
       text: buildIsolatedFrameScript({
+        isMacOS: Platform.isMacOS,
         scrollTargetId: options.mode === 'scroll' ? options.id : '',
         widthContentKeyword: getContentKeyword(spec.width)
       })

@@ -14,6 +14,8 @@ import {
   setIcon
 } from 'obsidian';
 
+import type { FindSession } from '../embed/find-in-document.ts';
+import type { IsolatedFrameKey } from '../embed/isolated-frame.ts';
 import type { PluginSettingsComponent } from '../settings/plugin-settings-component.ts';
 
 import { decodeHtmlBytes } from '../embed/html-decoding.ts';
@@ -31,7 +33,6 @@ export const SOURCE_MODE_CLASS = 'embed-html-source-mode';
 
 const FIND_KEY = 'f';
 const FIND_UNAVAILABLE_IN_SOURCE_MODE_TEXT = 'Not available in source view';
-const FIND_UNAVAILABLE_WHILE_ISOLATED_TEXT = 'Not available while HTML files are isolated';
 const SHOW_SOURCE_LABEL = 'Show source';
 const SHOW_RENDERED_PAGE_LABEL = 'Show rendered page';
 
@@ -85,8 +86,8 @@ export class HtmlFileView extends FileView {
 
     this.findBarComponent = new FindBarComponent({
       findTarget: {
-        getDocument: (): Document | null => this.htmlEmbedComponent?.getFrameDocument() ?? null,
-        getUnavailableText: (): null | string => this.getFindUnavailableText()
+        find: (request): FindSession | null => this.htmlEmbedComponent?.find(request) ?? null,
+        getUnavailableText: (): null | string => this._isSourceMode ? FIND_UNAVAILABLE_IN_SOURCE_MODE_TEXT : null
       },
       parentEl: this.containerEl,
       placeBeforeEl: this.contentEl
@@ -143,9 +144,10 @@ export class HtmlFileView extends FileView {
 
   /**
    * Opens the find bar, searching for the text selected in the page when there is any.
+   *
+   * @param selectedText - The selected text. Read from the page by default, which an isolated page does not allow.
    */
-  public openFind(): void {
-    const selectedText = this.htmlEmbedComponent?.getFrameDocument()?.getSelection()?.toString() ?? '';
+  public openFind(selectedText = this.htmlEmbedComponent?.getFrameDocument()?.getSelection()?.toString() ?? ''): void {
     this.findBarComponent.open(selectedText.includes('\n') ? '' : selectedText);
   }
 
@@ -187,19 +189,20 @@ export class HtmlFileView extends FileView {
     }
   }
 
-  private getFindUnavailableText(): null | string {
-    if (this._isSourceMode) {
-      return FIND_UNAVAILABLE_IN_SOURCE_MODE_TEXT;
-    }
-    return this.htmlEmbedComponent?.isFrameIsolated() ? FIND_UNAVAILABLE_WHILE_ISOLATED_TEXT : null;
-  }
-
   private handleFileModified(file: TAbstractFile): void {
     if (!this._isSourceMode || !this.file || file !== this.file) {
       return;
     }
     const currentFile = this.file;
     invokeAsyncSafely(async () => this.renderAsync(currentFile));
+  }
+
+  private handleFrameKey(key: IsolatedFrameKey): void {
+    if (key.key === 'find') {
+      this.openFind(key.selectedText);
+    } else {
+      this.findBarComponent.close();
+    }
   }
 
   private handleFrameKeyDown($event: KeyboardEvent): void {
@@ -217,17 +220,21 @@ export class HtmlFileView extends FileView {
     this.findBarComponent.close();
   }
 
-  private handleFrameLoad(doc: Document): void {
+  private handleFrameLoad(doc: Document | null): void {
     // Once the page is clicked, the keyboard goes to the frame's document, which Obsidian's key handling never sees.
     // A reload brings a new document, so the listener moves with it.
     this.removeFrameKeyListener?.();
-    const listener = ($event: KeyboardEvent): void => {
-      this.handleFrameKeyDown($event);
-    };
-    doc.addEventListener('keydown', listener);
-    this.removeFrameKeyListener = (): void => {
-      doc.removeEventListener('keydown', listener);
-    };
+    this.removeFrameKeyListener = null;
+    // An isolated frame has no document here, and reports the keys itself.
+    if (doc) {
+      const listener = ($event: KeyboardEvent): void => {
+        this.handleFrameKeyDown($event);
+      };
+      doc.addEventListener('keydown', listener);
+      this.removeFrameKeyListener = (): void => {
+        doc.removeEventListener('keydown', listener);
+      };
+    }
 
     // A live reload replaced the document the matches pointed into.
     this.findBarComponent.rerun();
@@ -255,6 +262,9 @@ export class HtmlFileView extends FileView {
         app: this.app,
         containerEl: this.contentEl,
         file,
+        onFrameKey: (key): void => {
+          this.handleFrameKey(key);
+        },
         onFrameLoad: (doc): void => {
           this.handleFrameLoad(doc);
         },
@@ -263,7 +273,7 @@ export class HtmlFileView extends FileView {
       });
       this.addChild(this.htmlEmbedComponent);
       await this.htmlEmbedComponent.loadFileAsync();
-      // An isolated frame reports no load, so the bar would keep what it said about the source.
+      // A frame that is slow to load would leave the bar saying what it said about the source.
       this.findBarComponent.rerun();
       return;
     }
