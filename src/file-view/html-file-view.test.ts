@@ -121,14 +121,37 @@ describe('HtmlFileView', () => {
     expect(embed.setSubpath).toHaveBeenCalledExactlyOnceWith('#test');
   });
 
-  it('should use empty string when ephemeral state has no subpath', async () => {
+  it('should drop the subpath when a later ephemeral state has none', async () => {
+    const view = new HtmlFileView(leaf, pluginSettingsComponent);
+    await view.onLoadFile(strictProxy<TFile>({}));
+
+    const embed = embedInstance();
+    view.setEphemeralState({ subpath: '#test' });
+    view.setEphemeralState({});
+
+    expect(embed.setSubpath).toHaveBeenCalledTimes(2);
+    expect(embed.setSubpath).toHaveBeenLastCalledWith('');
+  });
+
+  it('should not render the page a second time when neither it nor the ephemeral state has a subpath', async () => {
     const view = new HtmlFileView(leaf, pluginSettingsComponent);
     await view.onLoadFile(strictProxy<TFile>({}));
 
     const embed = embedInstance();
     view.setEphemeralState({});
 
-    expect(embed.setSubpath).toHaveBeenCalledExactlyOnceWith('');
+    expect(embed.setSubpath).not.toHaveBeenCalled();
+  });
+
+  it('should follow the same subpath again', async () => {
+    const view = new HtmlFileView(leaf, pluginSettingsComponent);
+    await view.onLoadFile(strictProxy<TFile>({}));
+
+    const embed = embedInstance();
+    view.setEphemeralState({ subpath: '#test' });
+    view.setEphemeralState({ subpath: '#test' });
+
+    expect(embed.setSubpath).toHaveBeenCalledTimes(2);
   });
 
   it('should show the decoded source and drop the embed when toggled to source mode', async () => {
