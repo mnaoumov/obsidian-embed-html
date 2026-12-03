@@ -36,7 +36,8 @@
   position: absolute;
 }
 
-.embed-html-find-input {
+// The parent class is needed to outrank Obsidian's `input[type='search']` rule, which sets its own padding.
+.embed-html-find-field .embed-html-find-input {
   flex: 1 1 auto;
   min-width: 0;
   padding-inline-start: calc(var(--size-4-2) + var(--icon-s) + var(--size-4-2));

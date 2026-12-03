@@ -109,6 +109,38 @@ describe('find in the HTML file view', () => {
     expect(closed.matchCount).toBe(0);
   });
 
+  it('should start the query text after the search icon', async () => {
+    await evalInObsidian({
+      callback: async ({ lib: { pressKey } }) => {
+        await pressKey({ key: 'f', modifiers: ['Mod'] });
+      },
+      input,
+      vaultPath: getTemporaryVault().path
+    });
+    await pollFind('Mod+F did not open the bar', (state) => state.isBarOpen);
+
+    const { iconRight, textLeft } = await evalInObsidian({
+      callback: ({ app, htmlPath }) => {
+        const leaf = app.workspace.getLeavesOfType('html-file-view').find((candidate) => candidate.getViewState().state?.['file'] === htmlPath);
+        const barEl = leaf?.view.containerEl.querySelector('.embed-html-find-bar');
+        const iconEl = barEl?.querySelector('.embed-html-find-field-icon');
+        const inputEl = barEl?.querySelector('.embed-html-find-input');
+        if (!iconEl || !inputEl) {
+          throw new Error('The find bar is not rendered');
+        }
+        return {
+          iconRight: iconEl.getBoundingClientRect().right,
+          textLeft: inputEl.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(inputEl).paddingLeft)
+        };
+      },
+      input,
+      vaultPath: getTemporaryVault().path
+    });
+
+    expect(iconRight).toBeGreaterThan(0);
+    expect(textLeft).toBeGreaterThan(iconRight);
+  });
+
   it('should open on Mod+F pressed inside the page, searching for the selected text', async () => {
     await evalInObsidian({
       callback: async ({ app, htmlPath, lib: { pressKey } }) => {
