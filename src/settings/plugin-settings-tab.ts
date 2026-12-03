@@ -198,8 +198,8 @@ function appendDefaultDesc(f: DocumentFragment, axis: 'height' | 'width'): void 
 
 function appendIsolateDesc(f: DocumentFragment): void {
   f.appendText('When enabled, vault HTML files run in a sandboxed frame that cannot reach Obsidian, your vault or, on desktop, your computer. ');
-  f.appendText('Use it for HTML files you do not fully trust. Inline scripts still run and linked stylesheets still apply, ');
-  f.appendText('but images and scripts the file links from the vault do not load, stylesheets a script adds after the page has loaded are not applied, and ');
+  f.appendText('Use it for HTML files you do not fully trust. Scripts still run, and the images, fonts, scripts and stylesheets the file names in the vault still load, so the file can read those. ');
+  f.appendText('Vault video, audio and files over 10 MB do not load, nor does anything from the vault that a script adds after the page has loaded, and ');
   appendCodeBlock(f, 'mode=extract');
   f.appendText(' only finds elements present in the file itself. Changes apply to embeds rendered after the switch.');
 }

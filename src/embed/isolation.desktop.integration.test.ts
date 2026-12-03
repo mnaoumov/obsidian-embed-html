@@ -16,10 +16,6 @@ import {
  * read an isolated frame's document — which is the point being tested. It also reports the effect of a
  * linked vault stylesheet, which the parent inlines before framing, and the embed's `fit-content` height
  * shows the `postMessage` size channel works.
- *
- * Measured on desktop, and documented rather than asserted: under the opaque origin Obsidian's
- * `app://` resource host serves nothing to the frame, so a vault-relative `<img>` or `<script src>` fails to
- * load in this mode while it loads with the setting off.
  */
 
 const vault = getTemporaryVault();
