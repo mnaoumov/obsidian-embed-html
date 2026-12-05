@@ -57,14 +57,14 @@ vi.mock('../embed/html-embed-component.ts', () => ({
   })
 }));
 
-// eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
+// eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import { HtmlEmbedComponent } from '../embed/html-embed-component.ts';
-// eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
+// eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import {
   HtmlFileView,
   SOURCE_MODE_CLASS
 } from './html-file-view.ts';
-// eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
+// eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import { HTML_SOURCE_CLASS } from './html-source-renderer.ts';
 
 let pluginSettingsComponent: PluginSettingsComponent;

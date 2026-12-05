@@ -12,9 +12,9 @@ vi.mock('./html-file-view.ts', () => ({
   HtmlFileView: vi.fn()
 }));
 
-// eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
+// eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import { FindInHtmlFileCommandHandler } from './find-in-html-file-command-handler.ts';
-// eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
+// eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import { HtmlFileView } from './html-file-view.ts';
 
 interface ViewStub {
