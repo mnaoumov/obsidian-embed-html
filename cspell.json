@@ -48,7 +48,11 @@
     "wikilink",
     "wikilinks",
     "xlink",
-    "Привіт"
+    "Привіт",
+    "dprint",
+    "edgedriver",
+    "esbuild",
+    "geckodriver"
   ],
   "ignoreWords": [],
   "import": [],
