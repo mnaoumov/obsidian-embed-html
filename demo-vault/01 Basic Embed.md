@@ -11,7 +11,7 @@ Use Obsidian's standard embed syntax to embed an HTML file:
 <!-- obsidian-dev-toolkit-disable-next-line demo-vault-validation/no-wikilinks -- The note teaches Obsidian's embed syntax, so the live example is written the way a reader would write it. -->
 ![[basic.html]]
 
-![An HTML file embedded in a note, rendered inline](<./_assets/images/screenshot.png>)
+![An HTML file embedded in a note, rendered inline](<./Materials/01 Basic Embed/screenshot.png>)
 
 ## Markdown embed syntax
 
