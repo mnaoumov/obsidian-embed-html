@@ -34,7 +34,7 @@ Filing from the CLI or the API (`gh issue create --body`, or an AI agent filing 
 
 ## Test projects
 
-`Vitest` projects are declared in `scripts/vitest-config.ts`. Six are standard (provided by `defineObsidianPluginVitestConfig`); four are this repo's own, returned from `customProjects`.
+`Vitest` projects are declared in `scripts/vitest-config.ts`. Six are standard (provided by `defineObsidianPluginVitestConfig`); five are this repo's own, returned from `customProjects`.
 
 | Project | Test file suffix | Runs in `npm run test:integration`? |
 | --- | --- | --- |
@@ -46,8 +46,15 @@ Filing from the CLI or the API (`gh issue create --body`, or an AI agent filing 
 | `integration-tests:desktop` | `*.desktop.` + `*.cross-platform.` | yes |
 | `integration-tests:desktop-performance` | `*.desktop-performance.` | no — invoked explicitly |
 | `integration-tests:linux` | `*.linux.integration.test.ts` | no — CI only, on a Linux runner |
-| `capture-screenshots:desktop` | `*.desktop-capture.` | no — `npm run capture:screenshots` |
+| `capture-screenshots:desktop` | `screenshots.desktop-capture.` | no — `npm run capture:screenshots` |
 | `capture-screenshots:android` | `*.android-capture.` | no — `npm run capture:screenshots` |
+| `capture-films:desktop` | `src/captures/embed-report.desktop-capture.` | no — `npm run capture:films` |
+
+**The README's hero film is recorded, never drawn by hand.** `npm run build`, then `npm run capture:films`: the `capture-films:desktop` suite types `![[report.html]]` into a note with trusted keys and writes PNG frames into the gitignored `demo-films/`, and `encode-demo-films` turns them into `images/films/embed-report.{gif,mp4,png}`, which are committed. The two desktop capture projects name their FILES, because both suites share the `*.desktop-capture.` suffix: a screenshot refresh must not re-record the film. A change to what the film shows re-records it in the same change.
+
+## The documentation site is the demo vault
+
+`https://mnaoumov.dev/obsidian-embed-html/` is built from `demo-vault/` by `npm run docs:build` (`buildPluginDocsSite` from `@mnaoumov/obsidian-dev-toolkit/docs-site/plugin-docs-site`, configured in `scripts/docs-site-config.ts`), and deployed by `.github/workflows/build-pages.yml` on each release or a dispatch on `main`. A numbered vault-root note becomes `guides/<slug>/` with its number dropped (`13 External Stylesheets and Assets.md` is `guides/external-stylesheets-and-assets/`), `00 Start.md` is the home page, and other notes are pages under `vault/`. Renaming a numbered note therefore moves its URL, which the README links to. The generated pages under `docs/src/content/docs/` are gitignored. Two things the site needs from the vault: an image a note shows lives outside `_assets/`, which the site skips (the vault's images are under `Materials/`), and a file an embedded HTML page loads is linked from a note, because the site copies only the files notes link and its link check follows the copied pages (note 13 links the four `html/assets/` files).
 
 **A project listed in `scripts/test-integration.ts` MUST be declared in `scripts/vitest-config.ts`, and `customProjects` is APPENDED to, never replaced.** `Vitest` fails a filter that matches nothing (`No projects matched the filter …`), and because `test-integration.ts` awaits the projects in order, one missing project takes every later project down with it — the whole sweep silently shrinks to whatever ran before it. Adding the screenshot-capture projects by replacing the array's contents dropped `integration-tests:demo-vault` and `integration-tests:linux` for a day.
 
