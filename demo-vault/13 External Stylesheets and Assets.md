@@ -4,10 +4,10 @@ An embedded document keeps working with the files next to it — stylesheets, sc
 
 The embed below is `html/external-assets.html`. Everything it looks like comes from other files:
 
-- `html/assets/theme.css`, linked with `<link rel="stylesheet" href="assets/theme.css">`
-- `html/assets/typography.css`, pulled in by `@import` from inside `theme.css`
-- `html/assets/badge.svg`, referenced by a `url()` inside `theme.css`
-- `html/assets/counter.js`, loaded with `<script src="assets/counter.js">`
+- [html/assets/theme.css](<./html/assets/theme.css>), linked with `<link rel="stylesheet" href="assets/theme.css">`
+- [html/assets/typography.css](<./html/assets/typography.css>), pulled in by `@import` from inside `theme.css`
+- [html/assets/badge.svg](<./html/assets/badge.svg>), referenced by a `url()` inside `theme.css`
+- [html/assets/counter.js](<./html/assets/counter.js>), loaded with `<script src="assets/counter.js">`
 
 ```md
 ![[external-assets.html]]

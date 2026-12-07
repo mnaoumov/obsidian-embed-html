@@ -52,7 +52,10 @@
     "dprint",
     "edgedriver",
     "esbuild",
-    "geckodriver"
+    "geckodriver",
+    "resvg",
+    "satteri",
+    "nvmrc"
   ],
   "ignoreWords": [],
   "import": [],
