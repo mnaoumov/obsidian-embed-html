@@ -3,7 +3,7 @@
   "version": "2.8.0",
   "description": "Adds support for embedding HTML files.",
   "keywords": [],
-  "homepage": "https://github.com/mnaoumov/obsidian-embed-html#readme",
+  "homepage": "https://mnaoumov.dev/obsidian-embed-html/",
   "bugs": "https://github.com/mnaoumov/obsidian-embed-html/issues",
   "repository": "git+https://github.com/mnaoumov/obsidian-embed-html.git",
   "license": "MIT",
