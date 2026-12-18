@@ -54,6 +54,7 @@ export class Plugin extends PluginBase {
     const htmlExtensions = new HtmlExtensions();
     this.addChild(
       new PluginSettingsTabComponent({
+        gitHubRepo: 'mnaoumov/obsidian-embed-html',
         plugin: this,
         pluginSettingsTab: new PluginSettingsTab({
           plugin: this,
