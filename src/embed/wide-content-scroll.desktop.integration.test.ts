@@ -195,9 +195,11 @@ async function measureEmbedAsync(params: MeasureEmbedParams) {
           });
         }
 
+        // `querySelector('body')` rather than `.body`: a popover's frame can be found while its document has no
+        // body yet, and `document.body` is then `null` although its type says otherwise.
         await waitUntil({
           message: 'the page did not load into the embed',
-          predicate: () => (findIframe(markdownView.containerEl)?.contentDocument?.body.childElementCount ?? 0) > 0
+          predicate: () => (findIframe(markdownView.containerEl)?.contentDocument?.querySelector('body')?.childElementCount ?? 0) > 0
         });
 
         // A content-fit height is measured by a `ResizeObserver` after the load, and a popover positions itself;
