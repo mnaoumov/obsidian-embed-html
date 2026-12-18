@@ -62,9 +62,11 @@ interface LoadedContentComponent {
 }
 
 interface MockContainerEl {
+  readonly addClass: ReturnType<typeof vi.fn>;
   readonly createEl: ReturnType<typeof vi.fn>;
   readonly empty: ReturnType<typeof vi.fn>;
   readonly getAttr: ReturnType<typeof vi.fn>;
+  readonly removeClass: ReturnType<typeof vi.fn>;
   readonly setCssProps: ReturnType<typeof vi.fn>;
   readonly style: MockStyle;
 }
@@ -190,9 +192,11 @@ function createMockApp(): App {
 
 function createMockContainerEl(): MockContainerEl {
   return {
+    addClass: vi.fn(),
     createEl: vi.fn(),
     empty: vi.fn(),
     getAttr: vi.fn().mockReturnValue(null),
+    removeClass: vi.fn(),
     setCssProps: vi.fn(),
     style: { height: '' }
   };
