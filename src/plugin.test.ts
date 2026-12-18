@@ -155,6 +155,7 @@ describe('Plugin', () => {
     expect(tabParams?.pluginSettingsComponent).toBe(settingsComponent);
 
     const tabComponentParams = vi.mocked(PluginSettingsTabComponent).mock.calls[0]?.[0];
+    expect(tabComponentParams?.gitHubRepo).toBe('mnaoumov/obsidian-embed-html');
     expect(tabComponentParams?.plugin).toBe(plugin);
     expect(tabComponentParams?.pluginSettingsTab).toBe(vi.mocked(PluginSettingsTab).mock.results[0]?.value);
   });
