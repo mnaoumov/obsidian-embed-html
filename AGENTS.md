@@ -31,6 +31,9 @@ Filing from the CLI or the API (`gh issue create --body`, or an AI agent filing 
 | Integration tests | `npm run test:integration` |
 | Branch gate       | `npm run gate`             |
 | Commit (wizard)   | `npm run commit`           |
+| Release (local)   | `npm run release`          |
+
+**A release is cut on CI by `.github/workflows/release.yml`**, a `workflow_dispatch` caller of `@mnaoumov/obsidian-dev-toolkit`'s `obsidian-plugin-release.yml`: `gh workflow run release.yml -f bump=<major|minor|patch|x.y.z>`, with `-f dry-run=true` to stop after the release script's dry run. It runs the gate and the desktop integration suite (`npm run test:integration:desktop`, on a Linux runner that downloads Obsidian) on the head of `main`, pushes the tag, publishes and attests the release, and only then fast-forwards `main`. `npm run release` is the local entry; the script was named `version` until 2026-12-18. `npx update-workflow-pins` moves the toolkit workflow pins after a toolkit bump.
 
 ## Test projects
 
