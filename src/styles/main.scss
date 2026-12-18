@@ -1,3 +1,24 @@
+// An embed's frame is `height: 100%`, and the "Open in external browser" button above it pushed it down by the
+// button's height, past the container's bottom edge, where a hover popover clipped it and took the frame's
+// horizontal scrollbar with it. In a column the frame shrinks to what the button leaves; it never grows, so the
+// `0px` frame of a content-height measurement stays `0px`, and a container of `auto` height keeps the frame's own.
+// The `.internal-embed` form outranks Obsidian's `.internal-embed:not(.image-embed) { display: block }`.
+.embed-html-frame-host,
+.internal-embed.embed-html-frame-host {
+  display: flex;
+  flex-direction: column;
+
+  > iframe {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+
+  > .embed-html-open-in-external-browser {
+    align-self: flex-start;
+    flex: none;
+  }
+}
+
 // Live Preview draws `![](url)` as an image widget, a flex ROW (`.cm-content > .image-embed { display: flex }`),
 // which put the "Open in external browser" button BESIDE the frame. A column stacks it above, as in every other
 // host; a block host ignores both.

@@ -6,6 +6,7 @@ import type {
 
 import { castTo } from '@mnaoumov/typescript-lib/object-utils';
 import { strictProxy } from '@mnaoumov/typescript-test-toolkit/strict-proxy';
+import { FileSystemAdapter } from 'obsidian-test-mocks/obsidian';
 import {
   afterEach,
   describe,
@@ -37,6 +38,7 @@ interface Harness {
 
 interface HarnessParams {
   readonly alt?: string;
+  readonly hasButton?: boolean;
   readonly html?: string;
   readonly isIsolated?: boolean;
   readonly subpath?: string;
@@ -55,7 +57,7 @@ async function createHarness(params: HarnessParams = {}): Promise<Harness> {
   const app = strictProxy<App>({
     isDarkMode: vi.fn().mockReturnValue(false),
     vault: strictProxy<App['vault']>({
-      adapter: strictProxy<App['vault']['adapter']>({}),
+      adapter: params.hasButton ? FileSystemAdapter.create__(String.raw`C:\Vault`).asOriginalType__() : strictProxy<App['vault']['adapter']>({}),
       getFileByPath: (path: string) => Object.hasOwn(vaultFiles, path) ? strictProxy<TFile>({ extension: path.split('.').at(-1) ?? '', path }) : null,
       getResourcePath: vi.fn().mockReturnValue('app://vault/file.html'),
       // A plain EventRef so the real Component.unload cleanup can call `ref.e?.offref(ref)`.
@@ -69,7 +71,7 @@ async function createHarness(params: HarnessParams = {}): Promise<Harness> {
   castTo<WindowWithApp>(window).app = app;
 
   const settings = new PluginSettings();
-  settings.shouldShowOpenInExternalBrowserButton = false;
+  settings.shouldShowOpenInExternalBrowserButton = params.hasButton ?? false;
   settings.shouldIsolateHtmlFiles = params.isIsolated ?? true;
 
   const containerEl = document.body.createDiv();
@@ -175,6 +177,19 @@ describe('HtmlEmbedComponent isolated mode', () => {
     postFromFrame(iframeEl, { channel: SIZE_MESSAGE_CHANNEL, height: 999, width: 999 }, window);
     postFromFrame(iframeEl, { channel: 'other', height: 1, width: 1 });
     expect(setCssProps).not.toHaveBeenCalled();
+
+    component.unload();
+  });
+
+  it('should add the space the button takes above the frame to a reported content height', async () => {
+    const { component, containerEl, iframeEl } = await createHarness({ alt: 'height: fit-content', hasButton: true });
+    vi.spyOn(containerEl, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ height: 400, width: 300, x: 0, y: 100 }));
+    vi.spyOn(iframeEl, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ height: 300, width: 300, x: 0, y: 130.4 }));
+    const setCssProps = vi.spyOn(containerEl, 'setCssProps');
+
+    postFromFrame(iframeEl, { channel: SIZE_MESSAGE_CHANNEL, height: 321, width: 456 });
+    // 30.4 px between the container's content box and the frame, rounded up.
+    expect(setCssProps).toHaveBeenLastCalledWith({ height: '352px' });
 
     component.unload();
   });

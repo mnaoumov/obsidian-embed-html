@@ -5,7 +5,10 @@ import { Platform } from 'obsidian';
 
 import type { PluginSettingsComponent } from '../settings/plugin-settings-component.ts';
 
-import { addOpenInExternalBrowserButton } from '../embed/open-in-external-browser-button.ts';
+import {
+  addOpenInExternalBrowserButton,
+  FRAME_HOST_CLASS
+} from '../embed/open-in-external-browser-button.ts';
 import { PluginSettings } from '../settings/plugin-settings.ts';
 import {
   resolveEmbedDecoration,
@@ -87,7 +90,7 @@ export class RemoteHtmlEmbedComponent extends ComponentEx {
 
     this.containerEl.empty();
     // The class also stacks the button above the frame in Live Preview's image widget (`styles/main.scss`).
-    this.containerEl.addClass(REMOTE_EMBED_CLASS);
+    this.containerEl.addClasses([REMOTE_EMBED_CLASS, FRAME_HOST_CLASS]);
 
     if (this.pluginSettingsComponent.settings.shouldShowOpenInExternalBrowserButton && Platform.isDesktopApp) {
       addOpenInExternalBrowserButton(this.containerEl, (event_) => {

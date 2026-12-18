@@ -48,7 +48,10 @@ import {
   parseSizeMessage
 } from './isolated-frame.ts';
 import { inlineIsolatedResourcesAsync } from './isolated-resources.ts';
-import { addOpenInExternalBrowserButton } from './open-in-external-browser-button.ts';
+import {
+  addOpenInExternalBrowserButton,
+  FRAME_HOST_CLASS
+} from './open-in-external-browser-button.ts';
 import { measureStickyOverlap } from './sticky-overlap.ts';
 import { VaultResourceResolver } from './vault-resource-resolver.ts';
 
@@ -100,6 +103,7 @@ interface ScrollPosition {
 
 export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
   private readonly app: App;
+  private buttonEl: HTMLButtonElement | null = null;
   private readonly containerEl: HTMLElement;
   private contentWidthStyleEl: HTMLStyleElement | null = null;
   private readonly file: TFile;
@@ -265,7 +269,9 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
     this.contentWidthStyleEl = null;
     this.lastAppliedWidth = null;
     this.lastAppliedHeight = null;
+    this.buttonEl = null;
     this.containerEl.empty();
+    this.containerEl.addClass(FRAME_HOST_CLASS);
 
     // The `FileSystemAdapter` check is a DESKTOP test, not a path-availability one: mobile's
     // `CapacitorAdapter` hands out a full path just as well. What is missing on mobile is the LAUNCH
@@ -274,12 +280,12 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
     if (this.pluginSettingsComponent.settings.shouldShowOpenInExternalBrowserButton && this.app.vault.adapter instanceof FileSystemAdapter) {
       const fullPath = this.app.vault.adapter.getFullPath(this.file.path);
       const fileUrl = buildFileUrl(fullPath);
-      addOpenInExternalBrowserButton(this.containerEl, () => {
+      this.buttonEl = addOpenInExternalBrowserButton(this.containerEl, () => {
         // `window.open` rather than an Electron `shell` import: Obsidian routes a URL opened with the
         // `_external` target to the SYSTEM browser, so this stays free of a desktop-only import. Without
         // the target the URL would open in an in-app window instead, which is the opposite of the point.
         window.open(fileUrl, '_external');
-      });
+      }).buttonEl;
     }
 
     this.applySize();
@@ -323,6 +329,10 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
 
   public override onload(): void {
     super.onload();
+    // The file view hands the same container to its source mode once this component is gone.
+    this.register(() => {
+      this.containerEl.removeClass(FRAME_HOST_CLASS);
+    });
     // Obsidian's base color scheme (Settings → Appearance) is independent of the OS color scheme, and
     // emits `css-change` when it toggles. Re-apply so an already-rendered embed follows the switch.
     this.registerEvent(this.app.workspace.on('css-change', () => {
@@ -356,7 +366,7 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
 
   private applyReportedSize(size: IsolatedFrameSize): void {
     const props: Record<string, string> = {};
-    const height = `${String(size.height)}px`;
+    const height = `${String(size.height + this.getButtonSpace())}px`;
     if (this.heightContentKeyword && height !== this.lastAppliedHeight) {
       this.lastAppliedHeight = height;
       props[HEIGHT_ATTRIBUTE] = height;
@@ -442,6 +452,18 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
   private disconnectStylesheetObserver(): void {
     this.stylesheetObserver?.disconnect();
     this.stylesheetObserver = null;
+  }
+
+  // The height the "Open in external browser" button takes above the frame, margins included: the distance from
+  // the top of the container's content box to the frame. A content-fit height adds it, because the frame only
+  // gets what the button leaves of the container (see `FRAME_HOST_CLASS`).
+  private getButtonSpace(): number {
+    if (!this.buttonEl || !this.iframeEl) {
+      return 0;
+    }
+    const containerStyle = this.containerEl.win.getComputedStyle(this.containerEl);
+    const contentTop = this.containerEl.getBoundingClientRect().top + Number.parseFloat(containerStyle.borderTopWidth) + Number.parseFloat(containerStyle.paddingTop);
+    return Math.max(0, Math.ceil(this.iframeEl.getBoundingClientRect().top - contentTop));
   }
 
   // Obsidian routes a pure-digit size token (`|400`, `|600x200`) into the container's `width`/`height`
@@ -622,7 +644,7 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
       const previousIframeHeight = iframeEl.style.height;
       this.containerEl.style.height = MEASURING_CONTAINER_HEIGHT;
       iframeEl.style.height = MEASURING_IFRAME_HEIGHT;
-      const measuredHeight = `${String(iframeDoc.documentElement.scrollHeight)}px`;
+      const measuredHeight = `${String(iframeDoc.documentElement.scrollHeight + this.getButtonSpace())}px`;
       iframeEl.style.height = previousIframeHeight;
       this.containerEl.style.height = previousContainerHeight;
       if (measuredHeight !== this.lastAppliedHeight) {
