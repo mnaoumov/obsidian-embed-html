@@ -25,6 +25,7 @@ const NOTE_PATH = 'wide-content-note.md';
 const HTML_PATH = 'wide-content-doc.html';
 const FIT_NOTE_PATH = 'fit-content-note.md';
 const FIT_HTML_PATH = 'fit-content-doc.html';
+const FIT_CONTENT_HEIGHT_IN_PIXELS = 486;
 const LINK_NOTE_PATH = 'wide-content-link-note.md';
 const SCENARIO_TIMEOUT_IN_MILLISECONDS = 120_000;
 const WIDE_PARAGRAPH = Array.from({ length: 80 }, (_, index) => `word${String(index)}`).join('&nbsp;');
@@ -34,11 +35,12 @@ type EmbedMetrics = Awaited<ReturnType<typeof measureEmbedAsync>>;
 interface MeasureEmbedParams {
   readonly isHover: boolean;
   readonly notePath: string;
+  readonly scale?: number;
 }
 
 beforeAll(() => {
   vault.populate({
-    [FIT_HTML_PATH]: `<html><body>${Array.from({ length: 12 }, (_, index) => `<p>Line ${String(index)}</p>`).join('')}</body></html>`,
+    [FIT_HTML_PATH]: `<!doctype html><html><body style="margin: 0"><div style="height: ${String(FIT_CONTENT_HEIGHT_IN_PIXELS)}px">Doc</div></body></html>`,
     [FIT_NOTE_PATH]: `# Note\n\n![[${FIT_HTML_PATH}|height: fit-content]]\n`,
     [HTML_PATH]: `<html><body>${Array.from({ length: 40 }, () => `<p>${WIDE_PARAGRAPH}</p>`).join('')}</body></html>`,
     [LINK_NOTE_PATH]: `# Note\n\n[[${HTML_PATH}]]\n`,
@@ -59,10 +61,15 @@ describe('frame inside its container', () => {
     expectHorizontalScrollbar(result);
   }, SCENARIO_TIMEOUT_IN_MILLISECONDS);
 
-  it('should size a content-fit frame to its page with the button counted on top', async () => {
-    const result = await measureEmbedAsync({ isHover: false, notePath: FIT_NOTE_PATH });
+  it.each([0.5, 1, 2])('should fit the page below the button at an ancestor scale of %s', async (scale) => {
+    const result = await measureEmbedAsync({ isHover: false, notePath: FIT_NOTE_PATH, scale });
     expectFrameInsideContainer(result);
-    // The whole page shows: the container grew by the button's height, so the frame needs no vertical scrollbar.
+    expect(result.buttonBottom).not.toBeNull();
+    expect(result.iframeScale).toBeCloseTo(scale);
+    // A Canvas zoom changes the button's screen height, but the frame still needs exactly the page's layout
+    // height. A short frame scrolls, and a tall one adds blank space that scrollHeight alone cannot detect.
+    expect(result.frameClientHeight).toBeGreaterThanOrEqual(FIT_CONTENT_HEIGHT_IN_PIXELS);
+    expect(result.frameClientHeight).toBeLessThanOrEqual(FIT_CONTENT_HEIGHT_IN_PIXELS + 1);
     expect(result.scrollingScrollHeight).toBeLessThanOrEqual((result.scrollingClientHeight ?? 0) + 1);
   }, SCENARIO_TIMEOUT_IN_MILLISECONDS);
 });
@@ -87,7 +94,7 @@ function expectHorizontalScrollbar(result: EmbedMetrics): void {
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- The return type is the callback's, which `EmbedMetrics` derives from.
 async function measureEmbedAsync(params: MeasureEmbedParams) {
   return evalInObsidian({
-    async callback({ app, IS_HOVER: isHover, lib: { waitUntil }, NOTE_PATH: notePath }) {
+    async callback({ app, IS_HOVER: isHover, lib: { waitUntil }, NOTE_PATH: notePath, TRANSFORM: transform }) {
       const MEASUREMENT_SETTLE_IN_MILLISECONDS = 500;
 
       interface EmbedHtmlSettings {
@@ -166,6 +173,8 @@ async function measureEmbedAsync(params: MeasureEmbedParams) {
 
         const leaf = app.workspace.getLeaf(true);
         openedLeaf = leaf;
+        // Apply the same transform as a zoomed Canvas before the embed takes its first measurement.
+        leaf.containerEl.setCssStyles({ transform, transformOrigin: 'top left' });
         await leaf.openFile(noteFile);
         await app.workspace.revealLeaf(leaf);
         const markdownView = leaf.view as MarkdownView;
@@ -224,10 +233,12 @@ async function measureEmbedAsync(params: MeasureEmbedParams) {
           clipBottom: clipEl?.getBoundingClientRect().bottom ?? null,
           containerBottom: containerEl.getBoundingClientRect().bottom,
           error: null,
+          frameClientHeight: iframeEl.clientHeight,
           frameClientWidth: scrollingEl.clientWidth,
           frameInnerHeight: frameWin?.innerHeight ?? 0,
           frameScrollWidth: scrollingEl.scrollWidth,
           iframeBottom: iframeRect.bottom,
+          iframeScale: iframeRect.height / iframeEl.offsetHeight,
           iframeTop: iframeRect.top,
           scrollingClientHeight: scrollingEl.clientHeight,
           scrollingScrollHeight: scrollingEl.scrollHeight
@@ -242,7 +253,11 @@ async function measureEmbedAsync(params: MeasureEmbedParams) {
         });
       }
     },
-    input: { IS_HOVER: params.isHover, NOTE_PATH: params.notePath },
+    input: {
+      IS_HOVER: params.isHover,
+      NOTE_PATH: params.notePath,
+      TRANSFORM: params.scale === undefined ? '' : `scale(${String(params.scale)})`
+    },
     vaultPath: vault.path
   });
 }

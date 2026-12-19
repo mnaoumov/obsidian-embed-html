@@ -181,15 +181,28 @@ describe('HtmlEmbedComponent isolated mode', () => {
     component.unload();
   });
 
-  it('should add the space the button takes above the frame to a reported content height', async () => {
+  it.each([0.5, 1, 2])('should add the button space in layout pixels to a reported height at scale %s', async (scale) => {
     const { component, containerEl, iframeEl } = await createHarness({ alt: 'height: fit-content', hasButton: true });
-    vi.spyOn(containerEl, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ height: 400, width: 300, x: 0, y: 100 }));
-    vi.spyOn(iframeEl, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ height: 300, width: 300, x: 0, y: 130.4 }));
+    containerEl.style.borderTop = '2px solid';
+    containerEl.style.paddingTop = '5px';
+    vi.spyOn(containerEl, 'offsetHeight', 'get').mockReturnValue(400);
+    vi.spyOn(containerEl, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ height: 400 * scale, y: 100 }));
+    vi.spyOn(iframeEl, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ y: 100 + 37.4 * scale }));
     const setCssProps = vi.spyOn(containerEl, 'setCssProps');
 
     postFromFrame(iframeEl, { channel: SIZE_MESSAGE_CHANNEL, height: 321, width: 456 });
-    // 30.4 px between the container's content box and the frame, rounded up.
+    // Of the 37.4 layout pixels above the frame, 7 are border and padding. Round the remaining 30.4 up.
     expect(setCssProps).toHaveBeenLastCalledWith({ height: '352px' });
+
+    component.unload();
+  });
+
+  it('should keep the reported height finite when the embed has no layout box', async () => {
+    const { component, containerEl, iframeEl } = await createHarness({ alt: 'height: fit-content', hasButton: true });
+    const setCssProps = vi.spyOn(containerEl, 'setCssProps');
+
+    postFromFrame(iframeEl, { channel: SIZE_MESSAGE_CHANNEL, height: 321, width: 456 });
+    expect(setCssProps).toHaveBeenLastCalledWith({ height: '321px' });
 
     component.unload();
   });
