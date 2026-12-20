@@ -461,9 +461,14 @@ export class HtmlEmbedComponent extends ComponentEx implements EmbedComponent {
     if (!this.buttonEl || !this.iframeEl) {
       return 0;
     }
+    // Canvas zoom scales both client rects. Undo that scale before subtracting the border and padding or
+    // adding the button space to the page height, which are all in layout pixels.
+    const containerRect = this.containerEl.getBoundingClientRect();
+    const layoutHeight = this.containerEl.offsetHeight;
+    const scaleY = layoutHeight > 0 && containerRect.height > 0 ? containerRect.height / layoutHeight : 1;
+    const frameOffset = (this.iframeEl.getBoundingClientRect().top - containerRect.top) / scaleY;
     const containerStyle = this.containerEl.win.getComputedStyle(this.containerEl);
-    const contentTop = this.containerEl.getBoundingClientRect().top + Number.parseFloat(containerStyle.borderTopWidth) + Number.parseFloat(containerStyle.paddingTop);
-    return Math.max(0, Math.ceil(this.iframeEl.getBoundingClientRect().top - contentTop));
+    return Math.max(0, Math.ceil(frameOffset - Number.parseFloat(containerStyle.borderTopWidth) - Number.parseFloat(containerStyle.paddingTop)));
   }
 
   // Obsidian routes a pure-digit size token (`|400`, `|600x200`) into the container's `width`/`height`
