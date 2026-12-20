@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## 2.9.0
+
+This release has 2 fixes and 4 documentation changes. 9 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### Fixed
+
+- **embed:** keep fit-content height stable at different Canvas zoom levels
+- **embed:** show the horizontal scrollbar of a wide page under the open-in-browser button
+
+### Documentation
+
+- **agents:** note the Canvas zoom conversion in getButtonSpace
+- **readme:** rewrite the README to the four-audience skeleton
+- **demo-vault:** describe live reload in the basic embed note
+- add the documentation site and the README hero film
+
 ## 2.8.0
 
 This release has 6 new features, 3 fixes and 4 documentation changes. 3 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
