@@ -1,7 +1,7 @@
 {
   "author": "mnaoumov",
   "authorUrl": "https://github.com/mnaoumov/",
-  "description": "Adds support for embedding HTML files.",
+  "description": "Shows an HTML file, or a page from the web, right inside a note, with the ![[file.html]] embed syntax you already use.",
   "fundingUrl": "https://www.buymeacoffee.com/mnaoumov",
   "id": "embed-html",
   "isDesktopOnly": false,
