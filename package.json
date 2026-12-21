@@ -1,7 +1,6 @@
 {
   "name": "embed-html",
   "version": "2.9.0",
-  "description": "Adds support for embedding HTML files.",
   "keywords": [],
   "homepage": "https://mnaoumov.dev/obsidian-embed-html/",
   "bugs": "https://github.com/mnaoumov/obsidian-embed-html/issues",
