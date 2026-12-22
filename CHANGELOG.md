@@ -247,7 +247,7 @@ This release has 1 new feature and 1 documentation change. 1 maintenance commit 
 
 ### New
 
-- \[FR\] Add border and background to embedded HTML file (#5)
+- \[FR\] Add border and background to embedded HTML file ([#5](https://github.com/mnaoumov/obsidian-embed-html/issues/5))
 
 ### Documentation
 
@@ -259,7 +259,7 @@ This release has 1 fix. 1 maintenance commit (tests, build, CI, refactoring, dep
 
 ### Fixed
 
-- \[Bug\] JavaScript doesn't execute on Android — (#9)
+- \[Bug\] JavaScript doesn't execute on Android — ([#9](https://github.com/mnaoumov/obsidian-embed-html/issues/9))
 
 ## 2.2.5
 
@@ -303,7 +303,7 @@ This release has 1 new feature.
 
 ### New
 
-- Please add setting to open HTML files in a new tab by default (#13)
+- Please add setting to open HTML files in a new tab by default ([#13](https://github.com/mnaoumov/obsidian-embed-html/issues/13))
 
 ## 2.1.1
 
@@ -396,8 +396,8 @@ This release has 3 other changes.
 ### Other changes
 
 - Make all links open to blank
-- Add support for subpath (#1)
-- Add support for `Excalidraw` (#2)
+- Add support for subpath ([#1](https://github.com/mnaoumov/obsidian-embed-html/issues/1))
+- Add support for `Excalidraw` ([#2](https://github.com/mnaoumov/obsidian-embed-html/issues/2))
 
 ## 1.0.2
 
