@@ -6,7 +6,7 @@ This release has 2 fixes and 4 documentation changes. 9 maintenance commits (tes
 
 ### Fixed
 
-- **embed:** keep fit-content height stable at different Canvas zoom levels
+- **embed:** keep fit-content height stable at different Canvas zoom levels ([#18](https://github.com/mnaoumov/obsidian-embed-html/pull/18), thanks @TPSKTP)
 - **embed:** show the horizontal scrollbar of a wide page under the open-in-browser button
 
 ### Documentation
