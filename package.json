@@ -59,10 +59,11 @@
       "minimatch": "^11.0.5"
     },
     "glob": "^15.0.9",
-    "katex": "^0.19.1"
+    "katex": "^0.19.1",
+    "parse5": "^8.1.1"
   },
   "dependencies": {
-    "@mnaoumov/obsidian-lib": "~13.2.0",
+    "@mnaoumov/obsidian-lib": "^14.1.0",
     "@mnaoumov/typescript-lib": "^4.2.1"
   },
   "devDependencies": {
@@ -72,8 +73,8 @@
     "@codemirror/view": "6.43.13",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
-    "@mnaoumov/obsidian-dev-toolkit": "^16.2.0",
-    "@mnaoumov/typescript-dev-toolkit": "^15.3.0",
+    "@mnaoumov/obsidian-dev-toolkit": "^16.5.0",
+    "@mnaoumov/typescript-dev-toolkit": "^15.6.0",
     "@mnaoumov/typescript-test-toolkit": "^1.2.0",
     "@obsidian-typings/obsidian-public-latest": "^6.66.0",
     "@resvg/resvg-js": "^2.6.2",
