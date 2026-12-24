@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## 2.10.0
+
+This release has 1 new feature, 3 fixes and 3 documentation changes. 2 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### New
+
+- **commands:** add `Request a feature` and `Start a discussion`
+
+### Fixed
+
+- **settings:** never save the defaults over settings that could not be read
+- **notices:** keep plugin notices until read, close update notice on any button
+- **manifest:** give manifest.json the README's one-line description
+
+### Documentation
+
+- **changelog:** credit the authors of merged pull requests
+- **changelog:** link issue references
+- **agents:** read every commit since the tag when choosing the release bump
+
 ## 2.9.0
 
 This release has 2 fixes and 4 documentation changes. 9 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
