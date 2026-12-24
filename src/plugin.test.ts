@@ -8,7 +8,10 @@ import { PluginExtensionsRegistrar } from '@mnaoumov/obsidian-lib/extensions-reg
 import { PluginMarkdownPostProcessorRegistrar } from '@mnaoumov/obsidian-lib/markdown-post-processor-registrar';
 import { PluginViewRegistrar } from '@mnaoumov/obsidian-lib/view-registrar';
 import { strictProxy } from '@mnaoumov/typescript-test-toolkit/strict-proxy';
-import { App } from 'obsidian-test-mocks/obsidian';
+import {
+  App,
+  Plugin as PluginHost
+} from 'obsidian-test-mocks/obsidian';
 import {
   beforeEach,
   describe,
@@ -95,8 +98,6 @@ vi.mock('./file-view/open-in-new-tab-component.ts', async () => {
 // eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import { CommandHandlerComponent } from '@mnaoumov/obsidian-lib/command-handlers/command-handler-component';
 // eslint-disable-next-line import-x/first -- vi.mock must precede imports.
-import { OpenBugReportCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-bug-report-command-handler';
-// eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import { OpenDemoVaultCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-demo-vault-command-handler';
 // eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import { PluginSettingsTabComponent } from '@mnaoumov/obsidian-lib/components/plugin-settings-tab-component';
@@ -155,6 +156,7 @@ describe('Plugin', () => {
     expect(tabParams?.pluginSettingsComponent).toBe(settingsComponent);
 
     const tabComponentParams = vi.mocked(PluginSettingsTabComponent).mock.calls[0]?.[0];
+    expect(tabComponentParams?.commandHandlerComponent).toBeInstanceOf(CommandHandlerComponent);
     expect(tabComponentParams?.gitHubRepo).toBe('mnaoumov/obsidian-embed-html');
     expect(tabComponentParams?.plugin).toBe(plugin);
     expect(tabComponentParams?.pluginSettingsTab).toBe(vi.mocked(PluginSettingsTab).mock.results[0]?.value);
@@ -211,7 +213,7 @@ describe('Plugin', () => {
     expect(openInNewTabParams?.pluginSettingsComponent).toBe(settingsComponent);
   });
 
-  it('should register the find, report bug, open demo vault and toggle source view command handlers', async () => {
+  it('should register the find, open demo vault and toggle source view command handlers', async () => {
     const registerCommandHandlersSpy = vi.spyOn(CommandHandlerComponent.prototype, 'registerCommandHandlers');
 
     await createLoadedPlugin();
@@ -222,10 +224,18 @@ describe('Plugin', () => {
       .find((commandHandlers) => commandHandlers.some((commandHandler) => commandHandler instanceof OpenDemoVaultCommandHandler));
     expect(pluginCommandHandlers).toStrictEqual([
       expect.any(FindInHtmlFileCommandHandler),
-      expect.any(OpenBugReportCommandHandler),
       expect.any(OpenDemoVaultCommandHandler),
       expect.any(ToggleSourceModeCommandHandler)
     ]);
+  });
+
+  it('should register the Report a bug, Request a feature and Start a discussion commands', async () => {
+    const plugin = await createLoadedPlugin();
+
+    const { commands__: commands } = PluginHost.fromOriginalType2__(plugin);
+    expect(commands.has('report-bug')).toBe(true);
+    expect(commands.has('request-feature')).toBe(true);
+    expect(commands.has('start-discussion')).toBe(true);
   });
 
   it('should expose the settings component', async () => {

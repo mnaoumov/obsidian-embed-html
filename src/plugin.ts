@@ -1,4 +1,3 @@
-import { OpenBugReportCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-bug-report-command-handler';
 import { OpenDemoVaultCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-demo-vault-command-handler';
 import { PluginSettingsTabComponent } from '@mnaoumov/obsidian-lib/components/plugin-settings-tab-component';
 import { PluginDataHandler } from '@mnaoumov/obsidian-lib/data-handler';
@@ -19,6 +18,8 @@ import { HtmlExtensions } from './html-extensions.ts';
 import { RemoteHtmlEmbedsComponent } from './remote-embed/remote-html-embeds-component.ts';
 import { PluginSettingsComponent } from './settings/plugin-settings-component.ts';
 import { PluginSettingsTab } from './settings/plugin-settings-tab.ts';
+
+const GITHUB_REPO = 'mnaoumov/obsidian-embed-html';
 
 export class Plugin extends PluginBase {
   /**
@@ -43,6 +44,10 @@ export class Plugin extends PluginBase {
     super.pluginSettingsComponent = value;
   }
 
+  protected override getGitHubRepo(): string {
+    return GITHUB_REPO;
+  }
+
   protected override async onloadImpl(): Promise<void> {
     const pluginSettingsComponent = this.addChild(
       new PluginSettingsComponent({
@@ -54,7 +59,8 @@ export class Plugin extends PluginBase {
     const htmlExtensions = new HtmlExtensions();
     this.addChild(
       new PluginSettingsTabComponent({
-        gitHubRepo: 'mnaoumov/obsidian-embed-html',
+        commandHandlerComponent: this.commandHandlerComponent,
+        gitHubRepo: GITHUB_REPO,
         plugin: this,
         pluginSettingsTab: new PluginSettingsTab({
           plugin: this,
@@ -95,11 +101,6 @@ export class Plugin extends PluginBase {
     );
     await this.commandHandlerComponent.registerCommandHandlers(() => [
       new FindInHtmlFileCommandHandler({ app: this.app }),
-      new OpenBugReportCommandHandler({
-        app: this.app,
-        gitHubRepo: 'mnaoumov/obsidian-embed-html',
-        pluginId: this.manifest.id
-      }),
       new OpenDemoVaultCommandHandler({
         app: this.app,
         pluginId: this.manifest.id,
