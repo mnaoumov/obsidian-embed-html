@@ -1,6 +1,16 @@
-# Embed HTML — Demo Vault
+# Start here
+
+%% docs-site: vault-only %%
 
 This vault demonstrates the [Embed HTML](https://community.obsidian.md/plugins/embed-html) plugin, which embeds HTML files inside your notes and opens them directly in Obsidian.
+
+%% docs-site: end %%
+
+%% docs-site: site-only
+
+[Embed HTML](https://community.obsidian.md/plugins/embed-html) is an [Obsidian](https://obsidian.md/) plugin that embeds HTML files inside your notes and opens them directly in Obsidian.
+
+%%
 
 ## Features
 
@@ -24,6 +34,10 @@ This vault demonstrates the [Embed HTML](https://community.obsidian.md/plugins/e
 
 - [16 Settings](<./16 Settings.md>) — Every setting, by the key it is stored under in `data.json`
 
+%% docs-site: vault-only %%
+
 ## Interactive buttons
 
 Some notes include **code buttons** that change the plugin's settings and re-render the embeds so you can see the effect immediately. They are powered by the [CodeScript Toolkit](https://github.com/mnaoumov/obsidian-codescript-toolkit) plugin, which this vault installs and enables automatically on first open.
+
+%% docs-site: end %%
