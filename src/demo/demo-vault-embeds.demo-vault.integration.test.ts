@@ -140,7 +140,7 @@ function listSelfContainedNotes(): NoteExpectation[] {
 const NOTES = listSelfContainedNotes();
 
 // Walks the open note — a viewport at a time, wrapping back to the top — until every HTML embed has
-// produced an iframe. Returns the embed health counts. Reading view renders sections lazily and unmounts
+// produced an iframe. Returns the embed health counts. Reading view renders sections on demand and unmounts
 // them far off-screen, so no single position holds a whole note: the counts are running maxima over the
 // walk rather than one snapshot.
 async function openAndSettle(noteName: string, expectedEmbeds: number, expectedSizeKeys: string[]): Promise<SettleResult> {
