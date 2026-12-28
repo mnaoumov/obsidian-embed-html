@@ -218,7 +218,7 @@ describe('Plugin', () => {
 
     await createLoadedPlugin();
 
-    // The handlers are built lazily by a factory, so build them here.
+    // The handlers are built on demand by a factory, so build them here.
     const pluginCommandHandlers = registerCommandHandlersSpy.mock.calls
       .map(([commandHandlerFactory]) => commandHandlerFactory())
       .find((commandHandlers) => commandHandlers.some((commandHandler) => commandHandler instanceof OpenDemoVaultCommandHandler));

@@ -82,7 +82,7 @@ describe('reading-view scroll re-render', () => {
 
       /*
        * Incrementally scroll to the bottom and back to the top, one direction per eval.
-       * Reading view lazy-renders and virtualizes sections, detaching and re-attaching
+       * Reading view renders sections on demand and virtualizes them, detaching and re-attaching
        * each embed's DOM as it leaves and re-enters the viewport.
        * Real-user-like incremental scrolling drives that; a single scrollTop jump does not.
        */

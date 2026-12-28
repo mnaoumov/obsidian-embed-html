@@ -75,7 +75,7 @@ const LAYOUT_READY_TIMEOUT_IN_MILLISECONDS = 240_000;
 const DEMO_VAULT_TEST_FILES = 'src/**/*.demo-vault.integration.test.ts';
 
 /**
- * A demo note can hold many lazily-rendered embeds plus several code buttons
+ * A demo note can hold many embeds rendered on demand plus several code buttons
  * that each rebuild the whole view on click, and one `it` here is a whole note —
  * so a single note's walk-render-click cycle needs far more than the 30s a
  * normal desktop test gets.
