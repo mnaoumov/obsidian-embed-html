@@ -4,6 +4,16 @@ Every setting of the plugin, grouped the way **Settings → `Embed HTML`** group
 
 Every setting here is a default: a size or style written on an individual embed always wins over it.
 
+## Language
+
+The plugin's settings, commands and buttons follow the language of Obsidian, which you choose in **Settings → General → Language**. They are translated to:
+
+- English
+- Simplified Chinese (简体中文)
+  - also used when Obsidian is set to Traditional Chinese.
+
+With any other language they are shown in English. The keys below are the same in every language.
+
 ## Width
 
 - `defaultWidth`
