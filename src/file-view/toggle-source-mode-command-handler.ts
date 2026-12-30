@@ -1,6 +1,7 @@
 import type { App } from 'obsidian';
 
 import { GlobalCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/global-command-handler';
+import { t } from '@mnaoumov/obsidian-lib/i18n/i18n';
 
 import { HtmlFileView } from './html-file-view.ts';
 
@@ -18,7 +19,7 @@ export class ToggleSourceModeCommandHandler extends GlobalCommandHandler {
     super({
       icon: 'code',
       id: 'toggle-source-view',
-      name: 'Toggle source view'
+      name: t(($) => $.commands.toggleSourceView)
     });
     this.app = params.app;
   }

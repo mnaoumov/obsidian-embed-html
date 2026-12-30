@@ -1,6 +1,7 @@
 import type { App } from 'obsidian';
 
 import { GlobalCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/global-command-handler';
+import { t } from '@mnaoumov/obsidian-lib/i18n/i18n';
 
 import { HtmlFileView } from './html-file-view.ts';
 
@@ -21,7 +22,7 @@ export class FindInHtmlFileCommandHandler extends GlobalCommandHandler {
     super({
       icon: 'search',
       id: 'find-in-html-file',
-      name: 'Find in HTML file'
+      name: t(($) => $.commands.findInHtmlFile)
     });
     this.app = params.app;
   }

@@ -4,6 +4,7 @@ import type {
   TFile
 } from 'obsidian';
 
+import { initI18N } from '@mnaoumov/obsidian-lib/i18n/i18n';
 import { noop } from '@mnaoumov/typescript-lib/function';
 import { castTo } from '@mnaoumov/typescript-lib/object-utils';
 import { waitForAllAsyncOperations } from '@mnaoumov/typescript-test-toolkit/async-operation-tracking';
@@ -14,6 +15,7 @@ import {
 } from 'obsidian-test-mocks/obsidian';
 import {
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -23,6 +25,7 @@ import {
 
 import type { PluginSettingsComponent } from '../settings/plugin-settings-component.ts';
 
+import { translationsMap } from '../i18n/translations-map.ts';
 import { HtmlEmbedComponent } from './html-embed-component.ts';
 import { OPEN_IN_EXTERNAL_BROWSER_BUTTON_CLASS } from './open-in-external-browser-button.ts';
 
@@ -238,6 +241,10 @@ function seedOnRawTarget(strictProxiedObject: object, key: string, value: unknow
 
 let mockMutationObserverDisconnect: ReturnType<typeof vi.fn>;
 let mockMutationObserverCallback: MutationCallback;
+
+beforeAll(async () => {
+  await initI18N(translationsMap);
+});
 
 describe('HtmlEmbedComponent', () => {
   beforeEach(() => {

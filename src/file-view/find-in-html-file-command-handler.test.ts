@@ -1,7 +1,9 @@
 import type { App } from 'obsidian';
 
+import { initI18N } from '@mnaoumov/obsidian-lib/i18n/i18n';
 import { castTo } from '@mnaoumov/typescript-lib/object-utils';
 import {
+  beforeAll,
   describe,
   expect,
   it,
@@ -13,6 +15,8 @@ vi.mock('./html-file-view.ts', () => ({
 }));
 
 // eslint-disable-next-line import-x/first -- vi.mock must precede imports.
+import { translationsMap } from '../i18n/translations-map.ts';
+// eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import { FindInHtmlFileCommandHandler } from './find-in-html-file-command-handler.ts';
 // eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import { HtmlFileView } from './html-file-view.ts';
@@ -20,6 +24,10 @@ import { HtmlFileView } from './html-file-view.ts';
 interface ViewStub {
   readonly openFind: ReturnType<typeof vi.fn>;
 }
+
+beforeAll(async () => {
+  await initI18N(translationsMap);
+});
 
 describe('FindInHtmlFileCommandHandler', () => {
   it('should build the Find in HTML file command', () => {

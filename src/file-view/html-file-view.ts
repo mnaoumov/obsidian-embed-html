@@ -6,6 +6,7 @@ import type {
   WorkspaceLeaf
 } from 'obsidian';
 
+import { t } from '@mnaoumov/obsidian-lib/i18n/i18n';
 import { invokeAsyncSafely } from '@mnaoumov/typescript-lib/async';
 import {
   FileView,
@@ -32,9 +33,6 @@ import {
 export const SOURCE_MODE_CLASS = 'embed-html-source-mode';
 
 const FIND_KEY = 'f';
-const FIND_UNAVAILABLE_IN_SOURCE_MODE_TEXT = 'Not available in source view';
-const SHOW_SOURCE_LABEL = 'Show source';
-const SHOW_RENDERED_PAGE_LABEL = 'Show rendered page';
 
 /**
  * The CSS properties `HtmlEmbedComponent` writes on its container to size and decorate the page. The source mode
@@ -87,7 +85,7 @@ export class HtmlFileView extends FileView {
     this.findBarComponent = new FindBarComponent({
       findTarget: {
         find: (request): FindSession | null => this.htmlEmbedComponent?.find(request) ?? null,
-        getUnavailableText: (): null | string => this._isSourceMode ? FIND_UNAVAILABLE_IN_SOURCE_MODE_TEXT : null
+        getUnavailableText: (): null | string => this._isSourceMode ? t(($) => $.findBar.notAvailableInSourceView) : null
       },
       parentEl: this.containerEl,
       placeBeforeEl: this.contentEl
@@ -107,7 +105,7 @@ export class HtmlFileView extends FileView {
       this.removeFrameKeyListener = null;
     });
 
-    this.sourceModeActionEl = this.addAction('code', SHOW_SOURCE_LABEL, () => {
+    this.sourceModeActionEl = this.addAction('code', t(($) => $.htmlFileView.showSource), () => {
       invokeAsyncSafely(async () => this.toggleSourceModeAsync());
     });
   }
@@ -298,7 +296,7 @@ export class HtmlFileView extends FileView {
   }
 
   private updateSourceModeAction(): void {
-    const label = this._isSourceMode ? SHOW_RENDERED_PAGE_LABEL : SHOW_SOURCE_LABEL;
+    const label = this._isSourceMode ? t(($) => $.htmlFileView.showRenderedPage) : t(($) => $.htmlFileView.showSource);
     setIcon(this.sourceModeActionEl, this._isSourceMode ? 'book-open' : 'code');
     this.sourceModeActionEl.setAttribute('aria-label', label);
   }

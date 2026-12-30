@@ -6,6 +6,7 @@ import type {
 } from 'obsidian';
 import type { MockInstance } from 'vitest';
 
+import { initI18N } from '@mnaoumov/obsidian-lib/i18n/i18n';
 import {
   noop,
   noopAsync
@@ -20,6 +21,7 @@ import {
 import { App } from 'obsidian-test-mocks/obsidian';
 import {
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -60,6 +62,8 @@ vi.mock('../embed/html-embed-component.ts', () => ({
 // eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import { HtmlEmbedComponent } from '../embed/html-embed-component.ts';
 // eslint-disable-next-line import-x/first -- vi.mock must precede imports.
+import { translationsMap } from '../i18n/translations-map.ts';
+// eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import {
   HtmlFileView,
   SOURCE_MODE_CLASS
@@ -69,6 +73,10 @@ import { HTML_SOURCE_CLASS } from './html-source-renderer.ts';
 
 let pluginSettingsComponent: PluginSettingsComponent;
 let leaf: WorkspaceLeaf;
+
+beforeAll(async () => {
+  await initI18N(translationsMap);
+});
 
 describe('HtmlFileView', () => {
   it('should have correct VIEW_TYPE', () => {

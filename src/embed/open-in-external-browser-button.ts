@@ -1,3 +1,4 @@
+import { t } from '@mnaoumov/obsidian-lib/i18n/i18n';
 import { ButtonComponent } from 'obsidian';
 
 /**
@@ -22,5 +23,5 @@ export const FRAME_HOST_CLASS = 'embed-html-frame-host';
  * @returns The button.
  */
 export function addOpenInExternalBrowserButton(containerEl: HTMLElement, onClick: (event_: MouseEvent) => void): ButtonComponent {
-  return new ButtonComponent(containerEl).setButtonText('Open in external browser').setClass(OPEN_IN_EXTERNAL_BROWSER_BUTTON_CLASS).onClick(onClick);
+  return new ButtonComponent(containerEl).setButtonText(t(($) => $.openInExternalBrowser)).setClass(OPEN_IN_EXTERNAL_BROWSER_BUTTON_CLASS).onClick(onClick);
 }

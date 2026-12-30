@@ -7,6 +7,7 @@ import type {
   SettingGroup
 } from 'obsidian';
 
+import { initI18N } from '@mnaoumov/obsidian-lib/i18n/i18n';
 import { PluginSettingsTabBase } from '@mnaoumov/obsidian-lib/plugin/plugin-settings-tab';
 import { SettingEx } from '@mnaoumov/obsidian-lib/setting-ex';
 import { noopAsync } from '@mnaoumov/typescript-lib/function';
@@ -14,6 +15,7 @@ import { castTo } from '@mnaoumov/typescript-lib/object-utils';
 import { strictProxy } from '@mnaoumov/typescript-test-toolkit/strict-proxy';
 import { App } from 'obsidian-test-mocks/obsidian';
 import {
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -21,10 +23,15 @@ import {
   vi
 } from 'vitest';
 
+import { translationsMap } from '../i18n/translations-map.ts';
 import { PluginSettingsTab } from './plugin-settings-tab.ts';
 import { PluginSettings } from './plugin-settings.ts';
 
 let app: AppOriginal;
+
+beforeAll(async () => {
+  await initI18N(translationsMap);
+});
 
 beforeEach(() => {
   vi.restoreAllMocks();
