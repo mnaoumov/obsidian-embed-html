@@ -60,7 +60,7 @@ describe('interface language', () => {
     // The plugin's own settings, a sentence with code spans in it, and a setting of the library.
     expect(texts.settingsText).toContain('默认宽度');
     expect(texts.settingsText).toContain('内容关键字（max-content、min-content、fit-content）');
-    expect(texts.settingsText).toContain('管理设置');
+    expect(texts.settingsText).toContain('何时显示更新日志');
     expect(texts.settingsText).not.toContain('Default width');
   });
 
