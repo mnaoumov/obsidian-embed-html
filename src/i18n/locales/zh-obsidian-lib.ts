@@ -19,9 +19,9 @@ export const zhObsidianLib: ObsidianLibLocale = {
     timedOut: '操作在 {{duration, number}} 毫秒后超时。'
   },
   bugReport: {
-    clipboardCopied: '错误报告太长，无法放进链接，因此已复制到你的剪贴板。请把它粘贴到即将打开的窗体的「环境」字段中。',
+    clipboardCopied: '错误报告太长，无法放进链接，因此已复制到你的剪贴板。请把它粘贴到即将打开的窗体的「Environment」（环境）字段中。',
     continue: '继续',
-    copyManuallyMessage: '错误报告太长，无法放进链接，也无法复制到剪贴板。请复制下面的文本，然后粘贴到即将打开的窗体的「环境」字段中。',
+    copyManuallyMessage: '错误报告太长，无法放进链接，也无法复制到剪贴板。请复制下面的文本，然后粘贴到即将打开的窗体的「Environment」（环境）字段中。',
     copyManuallyTitle: '复制错误报告',
     openIssueForm: '打开问题表单',
     potentiallyPrivate: '可能包含私人数据，例如文件名、笔记或密钥。除非你打开开关，否则不会包含。',
@@ -149,8 +149,8 @@ export const zhObsidianLib: ObsidianLibLocale = {
     unclosedCharacterClass: '字符类 [ 没有用 ] 闭合'
   },
   pluginConflict: {
-    blockedNotice: '{{conflictingPluginName}} 启用期间，{{pluginName}} 不会工作。请更新或禁用后者以继续。',
-    conflictAppearedNotice: '{{conflictingPluginName}} 现已启用，因此 {{pluginName}} 停止了工作。更新或禁用后者以恢复。',
+    blockedNotice: '{{conflictingPluginName}} 启用期间，{{pluginName}} 不会工作。请更新或禁用前者以继续。',
+    conflictAppearedNotice: '{{conflictingPluginName}} 现已启用，因此 {{pluginName}} 停止了工作。更新或禁用前者以恢复。',
     disable: '禁用 {{conflictingPluginName}}',
     settingsHeading: '冲突的插件',
     warningNotice: '{{pluginName}} 与 {{conflictingPluginName}} 功能重叠，且都在运行。'

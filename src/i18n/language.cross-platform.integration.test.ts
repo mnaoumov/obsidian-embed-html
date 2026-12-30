@@ -1,7 +1,8 @@
 import { evalInObsidian } from 'obsidian-integration-testing';
 import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-setup-plugin';
 import {
-  afterEach,
+  afterAll,
+  beforeAll,
   describe,
   expect,
   it
@@ -16,7 +17,7 @@ interface InterfaceTexts {
  * Sets Obsidian's language and reloads the plugin, which reads the language when it loads. The harness owns the
  * Obsidian it drives, so the language of the user's own Obsidian is not touched.
  *
- * @param language - The language code, or `null` for Obsidian's default, English.
+ * @param language - The language code, or `null` for none, which makes Obsidian follow the system's language.
  * @returns The texts the plugin shows.
  */
 async function readTextsInLanguage(language: null | string): Promise<InterfaceTexts> {
@@ -49,8 +50,17 @@ async function readTextsInLanguage(language: null | string): Promise<InterfaceTe
 }
 
 describe('interface language', () => {
-  afterEach(async () => {
-    await readTextsInLanguage(null);
+  let originalLanguage: null | string = null;
+
+  beforeAll(async () => {
+    originalLanguage = await evalInObsidian({
+      callback: () => window.localStorage.getItem('language'),
+      vaultPath: getTemporaryVault().path
+    });
+  });
+
+  afterAll(async () => {
+    await readTextsInLanguage(originalLanguage);
   });
 
   it('should show the commands and the settings in Chinese when Obsidian is set to Chinese', async () => {
