@@ -15,7 +15,7 @@ export const zhObsidianLib: ObsidianLibLocale = {
   asyncWithNotice: {
     operation: '操作',
     runningTime: '已运行 {{duration}} 毫秒…',
-    terminateOperation: '你可以点击下方按钮终止操作，但请注意这可能会让库处于不一致的状态。',
+    terminateOperation: '你可以点击下方按钮终止操作，但请注意这可能会让仓库处于不一致的状态。',
     timedOut: '操作在 {{duration, number}} 毫秒后超时。'
   },
   bugReport: {
@@ -30,11 +30,11 @@ export const zhObsidianLib: ObsidianLibLocale = {
     reviewTitle: '检查错误报告'
   },
   bulkOperation: {
-    noOperations: '在库的仓库中没有找到本插件的批量操作。',
-    notActive: '批量操作提交已关闭，或者库不在 git 仓库中。',
+    noOperations: '在仓库的 git 仓库中没有找到本插件的批量操作。',
+    notActive: '批量操作提交已关闭，或者仓库不在 git 仓库中。',
     recoveredInterrupted: '有批量操作被中断。它的改动已作为 {{operationId}}（中断）提交。',
     resumedAfterRecovery: '{{recoveredOperationId}} 运行期间锁失效了，因此它此前的改动已作为 {{recoveredOperationId}}（中断）提交，其余改动作为 {{operationId}} 提交。要撤销整个操作，需要同时回滚这两次提交。',
-    revertConflict: '回滚 {{operationId}} 时遇到冲突而停止，库仓库停在回滚中途：解决冲突后运行 git revert --continue，或运行 git revert --abort 放弃。',
+    revertConflict: '回滚 {{operationId}} 时遇到冲突而停止，仓库的 git 仓库停在回滚中途：解决冲突后运行 git revert --continue，或运行 git revert --abort 放弃。',
     reverted: '已回滚 {{operationId}}。',
     revertFailed: '回滚 {{operationId}} 失败：{{error}}',
     selectOperation: '选择要撤销的批量操作'
@@ -69,7 +69,7 @@ export const zhObsidianLib: ObsidianLibLocale = {
     invalidValue: '该值与预期的模式不匹配。',
     output: '输出',
     reset: '重置为 {{value}}',
-    rootFolder: '（库根目录）',
+    rootFolder: '（仓库根目录）',
     title: '代码块构建器'
   },
   commandSwitches: {
@@ -213,7 +213,7 @@ export const zhObsidianLib: ObsidianLibLocale = {
   resourceLock: {
     lockedByTooltip: '锁定者',
     lockedNoteTooltip: '操作进行期间，该笔记处于锁定状态。',
-    unlockConfirmMessage: '这会取消当前持有该笔记锁定的操作，可能让库处于不一致的状态。该笔记的锁定者是：',
+    unlockConfirmMessage: '这会取消当前持有该笔记锁定的操作，可能让仓库处于不一致的状态。该笔记的锁定者是：',
     unlockConfirmTitle: '解锁笔记？',
     unlockMenuItem: '解锁'
   },
