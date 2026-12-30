@@ -79,7 +79,7 @@ More: [Direct view](https://mnaoumov.dev/obsidian-embed-html/guides/direct-view/
 ## Documentation
 
 - [Documentation](https://mnaoumov.dev/obsidian-embed-html/): the demo vault as a website, one guide per feature.
-- [Settings](https://mnaoumov.dev/obsidian-embed-html/guides/settings/): every setting, by the key it is stored under.
+- [Settings](https://mnaoumov.dev/obsidian-embed-html/guides/settings/): every setting, by the key it is stored under, and the languages the interface is translated to.
 - [Basic embed](https://mnaoumov.dev/obsidian-embed-html/guides/basic-embed/), [Scroll to element](https://mnaoumov.dev/obsidian-embed-html/guides/scroll-to-element/), [JavaScript](https://mnaoumov.dev/obsidian-embed-html/guides/javascript/), [Links](https://mnaoumov.dev/obsidian-embed-html/guides/links/), [File extensions](https://mnaoumov.dev/obsidian-embed-html/guides/file-extensions/), [Appearance](https://mnaoumov.dev/obsidian-embed-html/guides/appearance/), [Relative and full path](https://mnaoumov.dev/obsidian-embed-html/guides/relative-and-full-path/), [Open in external browser](https://mnaoumov.dev/obsidian-embed-html/guides/open-in-external-browser/), [Sticky table headers](https://mnaoumov.dev/obsidian-embed-html/guides/sticky-table-headers/) and [Isolation](https://mnaoumov.dev/obsidian-embed-html/guides/isolation/): the other guides.
 - [Debugging](https://mnaoumov.dev/obsidian-lib/guides/debugging/): debug messages for this plugin (id: `embed-html`) are hidden by default.
 - [Changelog](https://github.com/mnaoumov/obsidian-embed-html/blob/HEAD/CHANGELOG.md) and [Contributing](https://github.com/mnaoumov/obsidian-embed-html/blob/HEAD/CONTRIBUTING.md).

@@ -1,9 +1,11 @@
 import type { App as AppOriginal } from 'obsidian';
 
+import { initI18N } from '@mnaoumov/obsidian-lib/i18n/i18n';
 import { noopAsync } from '@mnaoumov/typescript-lib/function';
 import { strictProxy } from '@mnaoumov/typescript-test-toolkit/strict-proxy';
 import { App } from 'obsidian-test-mocks/obsidian';
 import {
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -11,10 +13,15 @@ import {
   vi
 } from 'vitest';
 
+import { translationsMap } from '../i18n/translations-map.ts';
 import { HtmlFileView } from './html-file-view.ts';
 import { ToggleSourceModeCommandHandler } from './toggle-source-mode-command-handler.ts';
 
 let app: AppOriginal;
+
+beforeAll(async () => {
+  await initI18N(translationsMap);
+});
 
 describe('ToggleSourceModeCommandHandler', () => {
   it('should build the toggle source view command', () => {

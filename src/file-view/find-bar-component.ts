@@ -28,6 +28,7 @@
  */
 
 import { ComponentEx } from '@mnaoumov/obsidian-lib/components/component-ex';
+import { t } from '@mnaoumov/obsidian-lib/i18n/i18n';
 import {
   debounce,
   setIcon
@@ -107,12 +108,13 @@ export class FindBarComponent extends ComponentEx {
     this.el = createDiv({ cls: [FIND_BAR_CLASS, HIDDEN_CLASS] });
     params.parentEl.insertBefore(this.el, params.placeBeforeEl);
 
+    const findInPageText = t(($) => $.findBar.findInPage);
     const fieldEl = this.el.createDiv({ cls: 'embed-html-find-field' });
     setIcon(fieldEl.createSpan({ cls: 'embed-html-find-field-icon' }), 'search');
     this.inputEl = fieldEl.createEl('input', {
       attr: {
-        'aria-label': 'Find in page',
-        'placeholder': 'Find in page',
+        'aria-label': findInPageText,
+        'placeholder': findInPageText,
         'spellcheck': 'false',
         'type': 'search'
       },
@@ -120,13 +122,13 @@ export class FindBarComponent extends ComponentEx {
     });
     this.countEl = this.el.createSpan({ cls: 'embed-html-find-count' });
 
-    this.createButton('arrow-up', 'Previous match', () => {
+    this.createButton('arrow-up', t(($) => $.findBar.previousMatch), () => {
       this.navigate(-1);
     });
-    this.createButton('arrow-down', 'Next match', () => {
+    this.createButton('arrow-down', t(($) => $.findBar.nextMatch), () => {
       this.navigate(1);
     });
-    this.createButton('x', 'Close', () => {
+    this.createButton('x', t(($) => $.findBar.close), () => {
       this.close();
     });
 

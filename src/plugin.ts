@@ -1,3 +1,5 @@
+import type { TranslationsMap } from '@mnaoumov/obsidian-lib/i18n/i18n';
+
 import { OpenDemoVaultCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-demo-vault-command-handler';
 import { PluginSettingsTabComponent } from '@mnaoumov/obsidian-lib/components/plugin-settings-tab-component';
 import { PluginDataHandler } from '@mnaoumov/obsidian-lib/data-handler';
@@ -15,6 +17,7 @@ import { HtmlFileViewComponent } from './file-view/html-file-view-component.ts';
 import { OpenInNewTabComponent } from './file-view/open-in-new-tab-component.ts';
 import { ToggleSourceModeCommandHandler } from './file-view/toggle-source-mode-command-handler.ts';
 import { HtmlExtensions } from './html-extensions.ts';
+import { translationsMap } from './i18n/translations-map.ts';
 import { RemoteHtmlEmbedsComponent } from './remote-embed/remote-html-embeds-component.ts';
 import { PluginSettingsComponent } from './settings/plugin-settings-component.ts';
 import { PluginSettingsTab } from './settings/plugin-settings-tab.ts';
@@ -42,6 +45,10 @@ export class Plugin extends PluginBase {
    */
   public override set pluginSettingsComponent(value: PluginSettingsComponent) {
     super.pluginSettingsComponent = value;
+  }
+
+  protected override createTranslationsMap(): TranslationsMap {
+    return translationsMap;
   }
 
   protected override getGitHubRepo(): string {
