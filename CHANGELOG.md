@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 2.11.0
+
+This release has 1 new feature and 3 documentation changes. 7 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### New
+
+- Add Chinese translation ([#19](https://github.com/mnaoumov/obsidian-embed-html/issues/19))
+
+### Documentation
+
+- **agents:** say that a CI release runs both integration suites
+- add .env.example with every key of .env
+- **demo-vault:** open the documentation site on what the plugin does
+
 ## 2.10.0
 
 This release has 1 new feature, 3 fixes and 3 documentation changes. 2 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
