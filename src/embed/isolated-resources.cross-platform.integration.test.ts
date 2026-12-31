@@ -3,7 +3,6 @@ import type { MarkdownView } from 'obsidian';
 import { evalInObsidian } from 'obsidian-integration-testing';
 import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-setup-plugin';
 import {
-  beforeAll,
   describe,
   expect,
   it
@@ -15,6 +14,9 @@ import {
  * Obsidian's resource host serves nothing to an opaque-origin document, so the parent turns each vault
  * reference into a `data:` URL before framing. Only the real app has that host; the page reports what it loaded.
  * The second image names a note, which the page must not be given.
+ *
+ * The files are created through the vault, never pushed to the device: on a CI emulator Obsidian did not notice
+ * pushed files within five seconds.
  */
 
 const vault = getTemporaryVault();
@@ -22,13 +24,14 @@ const vault = getTemporaryVault();
 const DIRECTORY = 'isolation-resources';
 const NOTE_PATH = `${DIRECTORY}/note.md`;
 const PROBE = 'embed-html-isolation-resources-probe';
+const REPORT_TIMEOUT_IN_MILLISECONDS = 20_000;
 const SCENARIO_TIMEOUT_IN_MILLISECONDS = 120_000;
 
 function buildSvg(width: number): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="5"></svg>`;
 }
 
-const FILES = {
+const FILES: Record<string, string> = {
   [`${DIRECTORY}/assets/a b.svg`]: buildSvg(7),
   [`${DIRECTORY}/assets/bg.svg`]: buildSvg(9),
   [`${DIRECTORY}/assets/deferred.js`]: 'window.deferredSawBody = document.body !== null;',
@@ -47,17 +50,11 @@ const FILES = {
     + '});</script></body></html>',
   [NOTE_PATH]: `# Note\n\n![[${DIRECTORY}/page.html]]\n`
 };
-const FILE_PATHS = Object.keys(FILES);
-
-beforeAll(async () => {
-  vault.populate(FILES);
-  await vault.syncToDevice();
-});
 
 describe('isolated vault resources', () => {
   it('should load the vault images and scripts the page names, and not a note', async () => {
     const result = await evalInObsidian({
-      async callback({ app, FILE_PATHS: filePaths, lib: { waitUntil }, NOTE_PATH: notePath, PROBE: probe }) {
+      async callback({ app, DIRECTORY: directory, FILES: files, lib: { waitUntil }, NOTE_PATH: notePath, PROBE: probe, REPORT_TIMEOUT_IN_MILLISECONDS: timeoutInMilliseconds }) {
         interface EmbedHtmlSettings {
           // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- Tests reassign this member to configure the fixture.
           shouldIsolateHtmlFiles: boolean;
@@ -136,10 +133,11 @@ describe('isolated vault resources', () => {
             settings.shouldIsolateHtmlFiles = true;
           });
 
-          await waitUntil({
-            message: 'the vault did not index the populated files',
-            predicate: () => filePaths.every((path) => app.vault.getFileByPath(path) !== null)
-          });
+          await app.vault.createFolder(directory);
+          await app.vault.createFolder(`${directory}/assets`);
+          for (const [path, content] of Object.entries(files)) {
+            await app.vault.create(path, content);
+          }
           const noteFile = app.vault.getFileByPath(notePath);
           if (!noteFile) {
             return { error: 'note not found' };
@@ -156,7 +154,8 @@ describe('isolated vault resources', () => {
 
           await waitUntil({
             message: 'the isolated page did not report its probe',
-            predicate: () => report !== null
+            predicate: () => report !== null,
+            timeoutInMilliseconds
           });
 
           return { error: null, report };
@@ -168,7 +167,7 @@ describe('isolated vault resources', () => {
           });
         }
       },
-      input: { FILE_PATHS, NOTE_PATH, PROBE },
+      input: { DIRECTORY, FILES, NOTE_PATH, PROBE, REPORT_TIMEOUT_IN_MILLISECONDS },
       vaultPath: vault.path
     });
 
