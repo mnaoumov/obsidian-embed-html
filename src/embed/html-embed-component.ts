@@ -825,7 +825,7 @@ function extractElement(doc: Document, el: Element): void {
 
   const extractedParentClassName = `extracted-parent-${random}`;
 
-  let parentEl: Element | null = el.parentElement;
+  let parentEl = el.parentElement;
 
   while (parentEl) {
     parentEl.addClass(extractedParentClassName);

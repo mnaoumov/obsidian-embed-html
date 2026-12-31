@@ -14,6 +14,7 @@
     "brace-expansion-upstream - the alias that installs the patched brace-expansion 5.x. Its only consumer is patches/brace-expansion-callable/index.js, which depcheck does not scan as project source. See pinned-versions.json's brace-expansion entry.",
     "czg - run as a CLI by scripts/commit.ts.",
     "husky - installed by scripts/prepare.ts; the hooks in .husky/ are its output.",
+    "i18next - src/i18n/i18next.d.ts augments the module (`declare module 'i18next'`), which only compiles if the package it augments is resolvable; @mnaoumov/obsidian-lib supplies the runtime copy.",
     "nano-staged - .husky/pre-commit runs it; configured by scripts/nano-staged-config.ts."
   ],
   "ignores": [
@@ -23,6 +24,7 @@
     "brace-expansion-upstream",
     "czg",
     "husky",
+    "i18next",
     "nano-staged"
   ]
 }
