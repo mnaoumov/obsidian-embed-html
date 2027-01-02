@@ -13,7 +13,7 @@ The embed syntax does not change: the setting applies to every vault HTML file, 
 
 The setting is off by default. These buttons flip it and re-render this note, so the answer above changes. The manual way is the toggle named above, followed by reopening the note.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Isolate HTML files → on
 ---
@@ -22,7 +22,7 @@ await require('/demoSetup.ts').editSettings(app, (settings) => {
 });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Isolate HTML files → off
 ---
@@ -31,7 +31,7 @@ await require('/demoSetup.ts').editSettings(app, (settings) => {
 });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Reset all settings to defaults
 ---

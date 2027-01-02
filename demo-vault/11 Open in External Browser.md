@@ -13,7 +13,7 @@ Every embed therefore carries an **Open in external browser** button. Clicking i
 
 The button is shown by default. These buttons flip the setting and re-render this note, so the embed above gains and loses its button live.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Open in external browser button → off
 ---
@@ -22,7 +22,7 @@ await require('/demoSetup.ts').editSettings(app, (settings) => {
 });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Open in external browser button → on
 ---
@@ -31,7 +31,7 @@ await require('/demoSetup.ts').editSettings(app, (settings) => {
 });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Reset all settings to defaults
 ---

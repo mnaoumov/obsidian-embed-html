@@ -88,7 +88,7 @@ The embed below has no size parameter, so it always renders at the current defau
 
 The buttons below change those defaults and re-render this note so the embed above updates live. (Embeds read the defaults when they render, so the button re-renders the preview for you.)
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Default width → 50%
 ---
@@ -97,7 +97,7 @@ await require('/demoSetup.ts').editSettings(app, (settings) => {
 });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Default height → 600px
 ---
@@ -106,7 +106,7 @@ await require('/demoSetup.ts').editSettings(app, (settings) => {
 });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Clamp default width (min 300px, max 800px)
 ---
@@ -116,7 +116,7 @@ await require('/demoSetup.ts').editSettings(app, (settings) => {
 });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Clamp default height (min 200px, max 500px)
 ---
@@ -126,7 +126,7 @@ await require('/demoSetup.ts').editSettings(app, (settings) => {
 });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Reset all settings to defaults
 ---
