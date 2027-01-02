@@ -28,7 +28,7 @@ While the source is shown, as described below, the bar says that find is not ava
 
 By default, opening an HTML file replaces the current tab. The **Open in new tab** setting makes it open in a new tab instead. Toggle it with the buttons below, then open an HTML file from the file explorer to see the difference.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Open HTML files in a new tab
 ---
@@ -37,7 +37,7 @@ await require('/demoSetup.ts').editSettings(app, (settings) => {
 });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Open HTML files in the current tab
 ---
@@ -50,7 +50,7 @@ await require('/demoSetup.ts').editSettings(app, (settings) => {
 
 An open HTML file can show its source instead of the rendered page: click the code button in the tab's header, or run the `Embed HTML: Toggle source view` command. The source is syntax-highlighted in your theme's code colors and can be selected and copied. Click the button again, now a book, to go back to the page. The file is only read, never changed.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Open basic.html as source
 ---

@@ -16,7 +16,7 @@ import {
 
 // The `Embed HTML` half of the demo-vault gate: every note's HTML embeds resolve and render, and every
 // embed that declares a numeric size renders at that many pixels. The GENERIC half — clicking each
-// `code-button` — is `demo-vault-buttons.demo-vault.integration.test.ts`, which is
+// `codescript-toolkit-button` — is `demo-vault-buttons.demo-vault.integration.test.ts`, which is
 // `@mnaoumov/obsidian-dev-toolkit`'s `registerDemoVaultButtonSuite`. Both are collected by the
 // `integration-tests:demo-vault` project.
 
